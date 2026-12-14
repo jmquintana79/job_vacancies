@@ -324,21 +324,31 @@ def band_distribution(
     return share, len(data)
 
 
-MIN_COMPANY_ADS = 2
-
-
-def companies_with_ads(ads: pd.DataFrame, min_ads: int = MIN_COMPANY_ADS) -> tuple[pd.Series, int]:
-    """Companies with at least ``min_ads`` ads, most first.
+def company_ranking(ads: pd.DataFrame) -> pd.DataFrame:
+    """Ads per company, most first, with how many are data scientist and lead or principal.
 
     Args:
-        ads: Ads with a ``company`` column.
-        min_ads: Minimum number of ads to list a company.
+        ads: Enriched ads (``company``, ``role``, ``seniority`` and ``updated`` columns).
 
     Returns:
-        The ads per company (ties sorted by name) and the number of ads with a company.
+        One row per company: ``company``, ``ads``, ``data_scientist``, ``lead_principal`` and
+        ``last`` (latest publication date), sorted by ads and then by name.
     """
     known = ads.dropna(subset=["company"])
-    counts = known["company"].value_counts()
-    counts = counts[counts >= min_ads]
-    order = sorted(counts.index, key=lambda c: (-int(counts[c]), str(c).lower()))
-    return counts.reindex(order), len(known)
+    table = (
+        known.assign(
+            data_scientist=known["role"] == "data scientist",
+            lead_principal=known["seniority"].isin(["lead", "principal"]),
+        )
+        .groupby("company")
+        .agg(
+            ads=("company", "size"),
+            data_scientist=("data_scientist", "sum"),
+            lead_principal=("lead_principal", "sum"),
+            last=("updated", "max"),
+        )
+        .reset_index()
+    )
+    table["key"] = table["company"].str.lower()
+    table = table.sort_values(by=["ads", "key"], ascending=[False, True])
+    return table.drop(columns="key").reset_index(drop=True)

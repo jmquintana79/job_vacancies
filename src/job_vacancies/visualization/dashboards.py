@@ -608,15 +608,18 @@ def _band_bars(
     return fig
 
 
-def jooble_section(ads: pd.DataFrame) -> tuple[list[tuple[str, list[go.Figure]]], list[str], str]:
+def jooble_section(
+    ads: pd.DataFrame,
+) -> tuple[list[tuple[str, list[go.Figure]]], list[str], dict[str, str]]:
     """Charts by block, findings and table of the saved Jooble ads.
 
     Args:
         ads: Saved snapshots; the text columns are derived here (``enrichment.enrich``).
 
     Returns:
-        Blocks of (heading, charts), the key findings and the HTML table of the senior,
-        lead and principal data scientist ads.
+        Blocks of (heading, charts), the key findings and the HTML tables by anchor:
+        ``empresas`` (companies ranked by senior+ ads) and ``ofertas`` (senior+ data
+        scientist ads).
     """
     ads = enrichment.enrich(ads)
     summary = analysis.jooble_summary(ads)
@@ -712,19 +715,6 @@ def jooble_section(ads: pd.DataFrame) -> tuple[list[tuple[str, list[go.Figure]]]
         ),
         SENIORITY_NAMES,
     )
-    senior_ads = ads[ads["seniority"].isin(["principal", "lead", "senior"])]
-    companies, used = analysis.companies_with_ads(senior_ads)
-    company_fig = _bar_counts(
-        companies,
-        _counter(
-            f"Empresas con {analysis.MIN_COMPANY_ADS}+ ofertas senior, lead o principal",
-            used,
-            total,
-            "todos los roles de datos, con empresa",
-        ),
-        # One row per company: all of them are listed, so the height follows the list
-        22 * len(companies) + 140,
-    )
     month = ads.dropna(subset=["updated"]).groupby(ads["updated"].dt.to_period("M")).size()
     month_fig = go.Figure(
         go.Bar(
@@ -741,7 +731,7 @@ def jooble_section(ads: pd.DataFrame) -> tuple[list[tuple[str, list[go.Figure]]]
         ("Perfil de las ofertas", [role_fig, mode_fig, top_fig]),
         ("Cruces principales", [role_skills, seniority_skills, skill_salary, mode_salary]),
         ("Más cruces: salario y experiencia", [role_salary, seniority_experience]),
-        ("Empresas y fechas", [company_fig, month_fig]),
+        ("Fecha de publicación", [month_fig]),
     ]
 
     # Table of the senior, lead and principal data scientist ads
@@ -777,6 +767,33 @@ def jooble_section(ads: pd.DataFrame) -> tuple[list[tuple[str, list[go.Figure]]]
         + "</tbody></table>"
     )
 
+    # Companies ranked by senior+ ads: a table, since the list grows with every download
+    senior_ads = ads[ads["seniority"].isin(["principal", "lead", "senior"])]
+    ranking = analysis.company_ranking(senior_ads)
+    company_rows = "".join(
+        "<tr>"
+        f"<td>{i}</td>"
+        f"<td>{html.escape(str(r['company']))}</td>"
+        f"<td>{int(r['ads'])}</td>"
+        f"<td>{int(r['data_scientist'])}</td>"
+        f"<td>{int(r['lead_principal'])}</td>"
+        f"<td>{_day(r['last'])}</td>"
+        "</tr>"
+        for i, (_, r) in enumerate(ranking.iterrows(), start=1)
+    )
+    companies_table = (
+        "<p class='source'>"
+        + _fmt(len(ranking))
+        + " empresas con "
+        + _fmt(int(ranking["ads"].sum()))
+        + " ofertas senior, lead o principal (todos los roles de datos), de "
+        + _fmt(total)
+        + " ofertas. Se ven las 10 primeras; desliza para ver el resto.</p>"
+        "<div class='tablewrap top10'><table><thead><tr><th>#</th><th>Empresa</th>"
+        "<th>Ofertas senior+</th><th>De data scientist</th><th>Lead o principal</th>"
+        "<th>Última publicación</th></tr></thead><tbody>" + company_rows + "</tbody></table></div>"
+    )
+
     def pct(value: object) -> str:
         return _fmt(int(str(value)) / total * 100, 0) + " %"
 
@@ -792,7 +809,7 @@ def jooble_section(ads: pd.DataFrame) -> tuple[list[tuple[str, list[go.Figure]]]
         f"{ads['updated'].max():%d-%m-%Y}. Los cruces ganarán fiabilidad con cada "
         "<code>invoke collect.daily</code>: mira siempre su n.",
     ]
-    return blocks, findings, table
+    return blocks, findings, {"empresas": companies_table, "ofertas": table}
 
 
 def taxonomy_legend() -> str:
@@ -866,6 +883,8 @@ th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #e7e7e7; }
 th { color: #666666; font-weight: 600; position: sticky; top: 0; background: #fff; }
 .tablewrap { max-height: 480px; overflow: auto; border: 1px solid rgba(11,11,11,0.10);
              border-radius: 8px; }
+/* Header plus ten rows; the rest scroll inside the table */
+.tablewrap.top10 { max-height: 310px; }
 @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
 """
 
@@ -1056,7 +1075,7 @@ def build_jooble_dashboard(ads: pd.DataFrame, path: Path, today: date | None = N
     page = _Page()
     blocks: list[tuple[str, list[go.Figure]]] = []
     if not ads.empty:
-        blocks, findings, table = jooble_section(ads)
+        blocks, findings, tables = jooble_section(ads)
     anchors = [(f"b{i}", title) for i, (title, _) in enumerate(blocks)]
     _open_page(
         page,
@@ -1064,7 +1083,12 @@ def build_jooble_dashboard(ads: pd.DataFrame, path: Path, today: date | None = N
         f"Generado el {today:%d-%m-%Y} con <code>invoke collect.daily</code>, con las ofertas "
         "guardadas de Jooble. El contexto del mercado está en "
         f"<a href='{HISTORY_NAME}.html'>el dashboard histórico</a>.",
-        [*anchors, ("ofertas", "Ofertas senior+"), ("leyenda", "Cómo se clasifica")],
+        [
+            *anchors,
+            ("empresas", "Empresas"),
+            ("ofertas", "Ofertas senior+"),
+            ("leyenda", "Cómo se clasifica"),
+        ],
     )
     if ads.empty:
         page.add(
@@ -1083,8 +1107,12 @@ def build_jooble_dashboard(ads: pd.DataFrame, path: Path, today: date | None = N
         pairs = [(1, 2)] if len(figs) == 3 and title.startswith("Perfil") else []
         page.charts(figs, pairs=pairs)
     page.add(
+        "<h2 id='empresas'>Empresas con más ofertas senior, lead y principal</h2>"
+        + tables["empresas"]
+    )
+    page.add(
         "<h2 id='ofertas'>Ofertas senior, lead y principal de data scientist</h2>"
-        f"<div class='tablewrap'>{table}</div>"
+        f"<div class='tablewrap'>{tables['ofertas']}</div>"
     )
     page.add(f"<h2 id='leyenda'>Cómo se clasifican las ofertas</h2>{taxonomy_legend()}")
     return _write(page, path)

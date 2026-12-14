@@ -54,7 +54,8 @@ Se genera con `invoke collect.daily`, con todas las ofertas guardadas:
 - **Cruces principales**: rol vs skills, seniority vs skills, skills vs salario y modalidad vs
   banda salarial.
 - **Más cruces**: salario por rol y experiencia pedida por nivel.
-- **Empresas y fechas**: todas las empresas con 2 o más ofertas senior, lead o principal y mes de publicación.
+- **Fecha de publicación**: ofertas por mes.
+- **Empresas**: tabla de empresas ordenada por número de ofertas senior, lead o principal, con cuántas son de data scientist y cuántas de lead o principal; se ven las 10 primeras y el resto con scroll.
 - **Tabla** de ofertas senior, lead y principal de data scientist, con enlace, modalidad, skills y
   salario.
 - **Leyenda** con la taxonomía usada para clasificar las ofertas.
@@ -185,6 +186,7 @@ invoke dev.test --slow      # incluye las descargas reales
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 0.2.3 | 2026-12-14 | Dashboard de Jooble: tabla de empresas por ofertas senior, lead o principal (10 visibles y el resto con scroll) en lugar de la gráfica |
 | 0.2.2 | 2026-12-14 | Dashboard de Jooble: la gráfica de empresas muestra todas las que tienen 2 o más ofertas senior, lead o principal, en lugar del top 15 |
 | 0.2.1 | 2026-12-14 | Dashboard de Jooble: se quita el cruce seniority vs salario |
 | 0.2.0 | 2026-12-14 | Columnas derivadas del texto de las ofertas (rol, seniority, modalidad, skills, experiencia, salario anual y bandas), cruces en el dashboard de Jooble con contador de datos y leyenda de la taxonomía, README ampliado |

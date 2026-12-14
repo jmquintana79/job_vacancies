@@ -95,14 +95,28 @@ def test_salary_stats_and_bands() -> None:
     assert share.loc["remoto", "50-60k"] == 100
 
 
-def test_companies_with_ads_keeps_ties() -> None:
+def test_company_ranking() -> None:
     ads = pd.DataFrame(
         {
-            "company": ["B", "B", "A", "A", "C", "D", "D", "D", None],
-            "title": ["x", "x", "x", "y", "x", "x", "x", "z", "x"],
+            "company": ["b", "B2", "a", "a", "c", "c", None],
+            "role": ["data scientist", "bi", "data scientist", "bi", "bi", "bi", "bi"],
+            "seniority": ["senior", "lead", "principal", "senior", "senior", "senior", "lead"],
+            "updated": pd.to_datetime(
+                [
+                    "2026-12-01",
+                    "2026-12-02",
+                    "2026-12-03",
+                    "2026-12-05",
+                    "2026-11-01",
+                    "2026-11-02",
+                    "2026-12-09",
+                ]
+            ),
         }
     )
-    counts, used = analysis.companies_with_ads(ads)
-    assert list(counts.index) == ["D", "A", "B"]
-    assert list(counts) == [3, 2, 2]
-    assert used == 8
+    table = analysis.company_ranking(ads)
+    assert list(table["company"]) == ["a", "c", "b", "B2"]
+    assert list(table["ads"]) == [2, 2, 1, 1]
+    first = table.iloc[0]
+    assert (first["data_scientist"], first["lead_principal"]) == (1, 1)
+    assert first["last"] == pd.Timestamp("2026-12-05")
