@@ -93,3 +93,16 @@ def test_salary_stats_and_bands() -> None:
     )
     assert used == 6
     assert share.loc["remoto", "50-60k"] == 100
+
+
+def test_companies_with_ads_keeps_ties() -> None:
+    ads = pd.DataFrame(
+        {
+            "company": ["B", "B", "A", "A", "C", "D", "D", "D", None],
+            "title": ["x", "x", "x", "y", "x", "x", "x", "z", "x"],
+        }
+    )
+    counts, used = analysis.companies_with_ads(ads)
+    assert list(counts.index) == ["D", "A", "B"]
+    assert list(counts) == [3, 2, 2]
+    assert used == 8

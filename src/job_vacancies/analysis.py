@@ -322,3 +322,23 @@ def band_distribution(
     share = table.div(n, axis=0) * 100
     share["n"] = n
     return share, len(data)
+
+
+MIN_COMPANY_ADS = 2
+
+
+def companies_with_ads(ads: pd.DataFrame, min_ads: int = MIN_COMPANY_ADS) -> tuple[pd.Series, int]:
+    """Companies with at least ``min_ads`` ads, most first.
+
+    Args:
+        ads: Ads with a ``company`` column.
+        min_ads: Minimum number of ads to list a company.
+
+    Returns:
+        The ads per company (ties sorted by name) and the number of ads with a company.
+    """
+    known = ads.dropna(subset=["company"])
+    counts = known["company"].value_counts()
+    counts = counts[counts >= min_ads]
+    order = sorted(counts.index, key=lambda c: (-int(counts[c]), str(c).lower()))
+    return counts.reindex(order), len(known)

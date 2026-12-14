@@ -713,16 +713,17 @@ def jooble_section(ads: pd.DataFrame) -> tuple[list[tuple[str, list[go.Figure]]]
         SENIORITY_NAMES,
     )
     senior_ads = ads[ads["seniority"].isin(["principal", "lead", "senior"])]
-    companies = senior_ads["company"].value_counts().head(15)
+    companies, used = analysis.companies_with_ads(senior_ads)
     company_fig = _bar_counts(
         companies,
         _counter(
-            "Empresas con más ofertas senior, lead o principal",
-            len(senior_ads),
+            f"Empresas con {analysis.MIN_COMPANY_ADS}+ ofertas senior, lead o principal",
+            used,
             total,
-            "todos los roles de datos",
+            "todos los roles de datos, con empresa",
         ),
-        480,
+        # One row per company: all of them are listed, so the height follows the list
+        22 * len(companies) + 140,
     )
     month = ads.dropna(subset=["updated"]).groupby(ads["updated"].dt.to_period("M")).size()
     month_fig = go.Figure(
@@ -1080,8 +1081,6 @@ def build_jooble_dashboard(ads: pd.DataFrame, path: Path, today: date | None = N
     for (anchor, _), (title, figs) in zip(anchors, blocks, strict=True):
         page.add(f"<h2 id='{anchor}'>{title}</h2>")
         pairs = [(1, 2)] if len(figs) == 3 and title.startswith("Perfil") else []
-        if title.startswith("Empresas"):
-            pairs = [(0, 1)]
         page.charts(figs, pairs=pairs)
     page.add(
         "<h2 id='ofertas'>Ofertas senior, lead y principal de data scientist</h2>"
