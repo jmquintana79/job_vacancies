@@ -1,0 +1,107 @@
+import pandas as pd
+import pytest
+
+from job_vacancies import enrichment as e
+
+
+@pytest.mark.parametrize(
+    ("title", "role", "seniority"),
+    [
+        ("Principal Data Scientist", "data scientist", "principal"),
+        ("Lead Data Scientist", "data scientist", "lead"),
+        ("Head of Data Science", "data scientist", "lead"),
+        ("Científico/a de Datos Sénior", "data scientist", "senior"),
+        ("Data Scientist Sr.", "data scientist", "senior"),
+        ("Machine Learning Engineer", "ML/AI engineer", "sin dato"),
+        ("Ingeniero/a Senior de Datos e IoT", "data engineer", "senior"),
+        ("Data Pipeline Engineer | Python", "data engineer", "sin dato"),
+        ("Junior Data Analyst", "data analyst", "junior"),
+        ("Power BI Developer", "BI", "sin dato"),
+        ("Senior Python Engineer", "otros", "senior"),
+        ("Leading insurer seeks Data Scientist", "data scientist", "sin dato"),
+    ],
+)
+def test_role_and_seniority(title: str, role: str, seniority: str) -> None:
+    out = e.enrich(pd.DataFrame({"title": [title], "snippet": [""], "salary": [None]}))
+    assert out["role"].iloc[0] == role
+    assert out["seniority"].iloc[0] == seniority
+    assert bool(out["is_data_scientist"].iloc[0]) is (role == "data scientist")
+
+
+@pytest.mark.parametrize(
+    ("text", "mode"),
+    [
+        ("Puesto en remoto", "remoto"),
+        ("100% Remote", "remoto"),
+        ("Teletrabajo total", "remoto"),
+        ("Modelo híbrido con 2 días de teletrabajo", "híbrido"),
+        ("Hybrid Work", "híbrido"),
+        ("3 días en oficina", "híbrido"),
+        ("Trabajo presencial en Madrid", "presencial"),
+        ("Gran empresa del sector", "sin dato"),
+    ],
+)
+def test_work_mode(text: str, mode: str) -> None:
+    assert e.first_match(e.WORK_MODES, e.normalize_text(text)) == mode
+
+
+def test_skills_are_unified() -> None:
+    text = e.normalize_text(
+        "Experiencia con IA generativa (LLMs, RAG), PySpark, Azure, PowerBI, inglés, R y SQL"
+    )
+    skills = e.find_skills(text)
+    for skill in ("IA generativa / LLM", "spark", "azure", "power bi", "inglés", "r", "sql"):
+        assert skill in skills
+    # AI and IA are the same generic skill; "R&D" is not the R language
+    assert e.find_skills(e.normalize_text("AI team")) == e.find_skills("inteligencia artificial")
+    assert "r" not in e.find_skills(e.normalize_text("R&D department"))
+
+
+@pytest.mark.parametrize(
+    ("text", "years"),
+    [("al menos 3 años de experiencia", 3), ("2-4 years", 2), ("5+ años", 5), ("Python 3", None)],
+)
+def test_experience(text: str, years: float | None) -> None:
+    assert e.experience_years(e.normalize_text(text)) == years
+
+
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("de 40000 a 45000 €/año", (40000, 45000)),
+        ("30000 €/año", (30000, 30000)),
+        ("de 5000 a 5500 €/mensuales", (60000, 66000)),
+        ("45.000 - 55.000 € brutos/año", (45000, 55000)),
+        ("40k-50k €/año", (40000, 50000)),
+        ("35 €/día", (None, None)),
+        ("$1,000 per month", (None, None)),
+        (None, (None, None)),
+    ],
+)
+def test_parse_salary(text: str | None, expected: tuple[float | None, float | None]) -> None:
+    assert e.parse_salary(text) == expected
+
+
+def test_bands() -> None:
+    assert e.band(29_999, e.SALARY_BANDS) == "<30k"
+    assert e.band(30_000, e.SALARY_BANDS) == "30-40k"
+    assert e.band(95_000, e.SALARY_BANDS) == ">80k"
+    assert e.band(None, e.SALARY_BANDS) == e.NOT_STATED
+    assert e.band(2, e.EXPERIENCE_BANDS) == "0-2 años"
+    assert e.band(3, e.EXPERIENCE_BANDS) == "3-5 años"
+
+
+def test_enrich_salary_columns() -> None:
+    out = e.enrich(
+        pd.DataFrame(
+            {
+                "title": ["Data Scientist"],
+                "snippet": ["remote"],
+                "salary": ["de 40000 a 50000 €/año"],
+            }
+        )
+    )
+    row = out.iloc[0]
+    assert row["salary_annual"] == 45000
+    assert row["salary_band"] == "40-50k"
+    assert row["work_mode"] == "remoto"

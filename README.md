@@ -1,74 +1,128 @@
 # Job Vacancies
 
-Recopilación y análisis de vacantes de empleo en Madrid, actuales e históricas, para hacer análisis
-propios.
+Recopilación y análisis de vacantes de empleo en Madrid, actuales e históricas, para seguir el
+mercado de datos (data science, data engineering, analytics) y apoyar una búsqueda de puestos
+senior, lead y principal.
 
-## Fuentes de datos
+El proyecto combina dos tipos de datos:
 
-| Fuente | Qué da | Frecuencia | Ámbito | Clave | Estado |
-| --- | --- | --- | --- | --- | --- |
-| [Indeed Hiring Lab](https://github.com/hiring-lab/job_postings_tracker) | Índice de ofertas (100 = 1-feb-2020) | Diaria, desde 2020 | España (nacional) | No | Implementada |
-| [Eurostat `jvs_q_nace2`](https://ec.europa.eu/eurostat/databrowser/view/jvs_q_nace2/default/table) | Vacantes, puestos ocupados y tasa de vacantes por sector | Trimestral | España (nacional) | No | Implementada |
-| [Jooble API](https://jooble.org/api/about) | Ofertas una a una (título, empresa, ubicación, salario si lo hay, fecha, tipo de jornada, extracto) | Incremental, lanzada a mano | Comunidad de Madrid, puestos de data scientist | Sí (gratis, 100 peticiones/día, una clave por país) | Implementada (clave de es.jooble.org) |
-| [INE ETCL](https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736045053&menu=resultados&idp=1254735976596) | Vacantes por comunidad autónoma (tabla 6064) y por sector (6048, España entera) | Trimestral, desde 2013-T3 | Comunidad de Madrid y España | No | Implementada |
-| [InfoJobs API](https://developer.infojobs.net/) | Ofertas una a una | Diaria | Madrid | Sí (registrar app) | Pendiente |
+- **Histórico agregado** (Indeed Hiring Lab, Eurostat, INE): cuánta demanda hay, en qué sectores y
+  regiones, y cómo evoluciona y varía a lo largo del año. No dice qué puestos ni qué salarios.
+- **Ofertas una a una** (Jooble): título, empresa, salario, modalidad y skills de las ofertas de
+  datos de la Comunidad de Madrid. No existe en abierto un histórico así, de modo que el proyecto
+  lo construye a partir de la primera descarga.
 
-No existe en abierto un histórico oferta a oferta de Madrid: `invoke collect.daily` lo va
-construyendo desde la primera ejecución. Cada ejecución pide solo las ofertas publicadas desde la
-anterior (filtro `datecreatedfrom`, con un día de solape), descarta las ya guardadas por `id`, se
-queda con las 1.500 más recientes y las añade al snapshot del día. No hace falta lanzarlo todos los
-días: si pasan muchos días, recoge todo lo publicado desde entonces (hasta 1.500 ofertas y 15
-peticiones de las 100 diarias). La búsqueda "data scientist" devuelve también otros puestos de
-datos; las columnas `seniority` (principal, lead, senior, junior, unspecified) e
-`is_data_scientist`, deducidas del título, permiten filtrar.
-
-Licencia de Indeed: CC BY 4.0, hay que citar a Indeed Hiring Lab al publicar análisis.
-
-Adzuna se descartó: tras 25 llamadas de prueba exige un plan de pago.
-
-## Estructura
-
-```
-src/job_vacancies/
-    config/       rutas del proyecto (`data/`, `dashboards/`)
-    sources/      un módulo por fuente: indeed, eurostat, ine, jooble
-    analysis.py   agregaciones: series anuales, estacionalidad, crecimiento por sector y región
-    visualization/ dashboards HTML (Plotly, un fichero autocontenido)
-    settings.py   claves y contraseñas leídas de `.credentials`
-    storage.py    parquet y snapshots diarios particionados (`date=YYYY-MM-DD/`)
-    scripts.py    CLI `job-vacancies`
-data/
-    raw/<fuente>/ descargas tal cual (no se versiona)
-    interim/      datos limpios o combinados
-    processed/    tablas finales para análisis
-notebooks/        análisis exploratorios
-dashboards/       dashboards HTML generados (se versiona el histórico; el de Jooble no)
-tasks/            tareas de invoke
-tests/            pytest
-```
-
-## Instalación
+## Inicio rápido
 
 ```bash
 poetry install
-cp .credentials.example .credentials    # y rellena las claves
+cp .credentials.example .credentials    # y pon tu clave de Jooble
 source .venv/bin/activate
+
+invoke collect.history     # series históricas + dashboards/historico_vacantes.html
+invoke collect.daily       # ofertas nuevas de Jooble + dashboards/ofertas_jooble.html
+invoke dashboards.open
 ```
 
-## Uso
+## Dashboards
 
-El histórico y las ofertas de Jooble se recogen y publican por separado, cada uno con su
-dashboard:
+Dos ficheros HTML autocontenidos (funcionan sin conexión; Plotly va incrustado). Se generan por
+separado porque se actualizan a ritmos distintos, y cada uno enlaza al otro.
+
+### `historico_vacantes.html`: mercado de vacantes en España y Madrid
+
+Se genera con `invoke collect.history`. Está organizado por fuente:
+
+- **Resumen**: índice de Indeed del año frente al anterior, vacantes en Madrid en el último
+  trimestre, peso de Madrid en España y variación de las vacantes TIC.
+- **Indeed**: índice medio anual y estacionalidad de las ofertas nuevas por mes (perfil medio y
+  mapa de calor año × mes): qué meses se publica más.
+- **Eurostat**: vacantes anuales de los sectores de interés (TIC, finanzas y seguros, actividades
+  científicas, industria, sanidad), qué sectores crecen o caen en el último año y tasa de vacantes
+  por sector.
+- **INE**: vacantes de Madrid y su peso en España, ranking de comunidades por crecimiento,
+  estacionalidad trimestral de Madrid frente a España y vacantes anuales por sector (incluye
+  energía, que Eurostat no publica para España).
+
+Se versiona en el repositorio.
+
+### `ofertas_jooble.html`: tus ofertas de datos en la Comunidad de Madrid
+
+Se genera con `invoke collect.daily`, con todas las ofertas guardadas:
+
+- **Perfil**: ofertas por rol, modalidad y skills más pedidas.
+- **Cruces principales**: rol vs skills, seniority vs skills, skills vs salario y modalidad vs
+  banda salarial.
+- **Más cruces**: salario por seniority y por rol, y experiencia pedida por nivel.
+- **Empresas y fechas**: empresas con más ofertas senior, lead o principal, y mes de publicación.
+- **Tabla** de ofertas senior, lead y principal de data scientist, con enlace, modalidad, skills y
+  salario.
+- **Leyenda** con la taxonomía usada para clasificar las ofertas.
+
+Cada gráfico indica cuántas ofertas usa (`n = X de N`): hoy muchos cruces tienen poco dato
+(sobre todo los de salario) y ganarán fiabilidad con cada descarga.
+
+**No se versiona** (está en `.gitignore`): el repositorio es público y lleva ofertas de Jooble
+incrustadas, y no están confirmadas sus condiciones para republicarlas.
+
+## Fuentes de datos
+
+| Fuente | Qué da | Ámbito | Datos nuevos | Clave |
+| --- | --- | --- | --- | --- |
+| [Indeed Hiring Lab](https://github.com/hiring-lab/job_postings_tracker) | Índice diario de ofertas publicadas (1-feb-2020 = 100), total y nuevas | España (sin sectores) | Valor diario; el fichero se actualiza cada semana | No |
+| [Eurostat `jvs_q_nace2`](https://ec.europa.eu/eurostat/databrowser/view/jvs_q_nace2/default/table) | Vacantes, puestos ocupados y tasa de vacantes por sector NACE, desde 2001 | España | Trimestral; para España va con retraso (último dato 2025-T4 en dic-2026) | No |
+| [INE ETCL](https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736045053&menu=resultados&idp=1254735976596) | Vacantes por comunidad autónoma (tabla 6064) y por sector (6048), desde 2013-T3 | Comunidades y España | Trimestral, unos 2,5 meses después del cierre del trimestre | No |
+| [Jooble API](https://jooble.org/api/about) | Ofertas una a una: título, empresa, ubicación, fecha, salario (si lo hay), tipo de jornada, portal de origen, enlace y extracto de ~270 caracteres | Comunidad de Madrid, búsqueda "data scientist" | Cuando se lance `collect.daily` (incremental) | Sí: gratis, 100 peticiones/día, una clave por país |
+
+Notas:
+
+- Licencia de Indeed: CC BY 4.0; hay que citar a Indeed Hiring Lab al publicar análisis.
+- Basta con lanzar `invoke collect.history` una vez al mes (o cada semana para tener Indeed al día).
+- Descartadas: **Adzuna** (de pago tras 25 llamadas de prueba), **Careerjet** (prohíbe guardar los
+  datos) y el **scraping** de portales (contra sus condiciones de uso). **InfoJobs** está
+  pendiente de comprobar si acepta apps nuevas.
+
+## Clasificación de las ofertas
+
+Jooble solo da título y extracto, así que las columnas de análisis se deducen del texto con
+diccionarios de sinónimos (inglés y español, sin tildes ni mayúsculas) que unifican cada concepto
+en un valor canónico, por ejemplo "IA", "AI" e "inteligencia artificial" → `IA`. Los diccionarios
+están en [`enrichment.py`](src/job_vacancies/enrichment.py) y la leyenda del dashboard se genera a
+partir de ellos.
+
+| Columna | Valores | De dónde sale |
+| --- | --- | --- |
+| `role` | data scientist, ML/AI engineer, data engineer, data architect, BI, data analyst, otros | Título |
+| `seniority` | principal, lead, senior, junior, sin dato | Título |
+| `work_mode` | híbrido, remoto, presencial, sin dato | Título y extracto |
+| `skills` | Lista de unas 27 skills por familia: lenguajes, ML / IA, ingeniería de datos, cloud, BI, MLOps, idiomas | Título y extracto |
+| `experience_years`, `experience_band` | Años mínimos pedidos; 0-2, 3-5, 6+ años | Título y extracto |
+| `salary_annual`, `salary_band` | Bruto anual en € (punto medio del rango; el mensual ×12); <30k, 30-40k, 40-50k, 50-60k, 60-80k, >80k | Campo de salario |
+
+"Sin dato" significa que el título y el extracto no lo mencionan, no que la oferta no lo tenga:
+el extracto es un trozo de la descripción. Las columnas se calculan al analizar, no al descargar,
+así que un cambio en los diccionarios se aplica a todas las ofertas ya guardadas.
+
+## Comandos
 
 ```bash
-invoke collect.history          # Indeed, Eurostat e INE -> dashboards/historico_vacantes.html
-invoke collect.history --force  # descarga aunque no se esperen datos nuevos
-invoke collect.daily            # ofertas nuevas de Jooble -> dashboards/ofertas_jooble.html
-invoke collect.daily --full     # todas las ofertas, ignorando las ejecuciones anteriores
-invoke dashboards.build         # regenera los dos dashboards sin descargar (--name history|jooble)
-invoke dashboards.open
-invoke dev.all                  # formato, lint, mypy y tests
+invoke collect.history            # Indeed, Eurostat e INE si puede haber datos nuevos + dashboard
+invoke collect.history --force    # descarga aunque no se esperen datos nuevos
+invoke collect.daily              # ofertas nuevas de Jooble desde la última ejecución + dashboard
+invoke collect.daily --full       # todas las ofertas, ignorando las ejecuciones anteriores
+invoke collect.daily --force      # aunque la última ejecución fuera hace menos de una hora
+invoke dashboards.build           # regenera los dashboards sin descargar (--name history|jooble)
+invoke dashboards.open            # abre los dashboards en el navegador
+invoke dev.all                    # formato, lint, mypy y tests (antes de cada commit)
 ```
+
+### Descarga incremental de Jooble
+
+Cada ejecución pide solo las ofertas publicadas desde el último snapshot (filtro
+`datecreatedfrom`, con un día de solape), descarta las ya guardadas por `id`, se queda con las
+1.500 más recientes y las añade al snapshot del día (`data/raw/jooble/ads/date=YYYY-MM-DD/`). No
+hace falta lanzarla todos los días: si pasan varios, recoge todo lo publicado desde entonces. Los
+snapshots se leen juntos con `job_vacancies.storage.load_snapshots`.
 
 ### Comprobaciones de seguridad
 
@@ -76,18 +130,60 @@ Ninguna de las dos recogidas se cae por un fallo de red o de cuota: avisan por t
 
 - **Histórico** (`freshness.py`, `history.py`): cada fuente guarda en `data/raw/<fuente>/_state.json`
   la última comprobación y el último periodo descargado. No se descarga si el siguiente dato no
-  puede haber salido todavía (Indeed se actualiza semanalmente; Eurostat e INE, un trimestre
+  puede haber salido todavía (Indeed se actualiza cada semana; Eurostat e INE, un trimestre
   después más unos 70 días de retraso de publicación) ni si se comprobó hace menos de 7 días. Si
   ninguna fuente trae datos nuevos, el dashboard no se regenera.
 - **Jooble**: cuenta las peticiones del día en `data/raw/jooble/_quota.json` y se para en 95 de
-  las 100 diarias (y en 50 por ejecución). También para si la API responde 429 o 403 (cuota agotada
-  o clave rechazada) o si falla la red, y guarda lo descargado hasta entonces. Una ejecución a
-  menos de 60 minutos de la anterior se salta (`--force` para forzarla).
+  las 100 diarias (y en 50 por ejecución). También se para si la API responde 429 o 403 (cuota
+  agotada o clave rechazada) o si falla la red, y guarda lo descargado hasta entonces. Una
+  ejecución a menos de 60 minutos de la anterior se salta.
 
-Los snapshots de Jooble se leen todos juntos con `job_vacancies.storage.load_snapshots`.
+## Configuración
+
+Las claves van en `.credentials`, en la raíz (sintaxis `.env`, no se versiona):
+
+```bash
+JOOBLE_API_KEY=...          # pídela en https://es.jooble.org/api/about (clave de España)
+JOOBLE_HOST=es.jooble.org   # cada clave vale para el sitio de un país
+```
+
+Opcional: `JOB_VACANCIES_DATA_DIR` en el entorno para guardar los datos en otro disco.
+
+## Estructura
+
+```
+src/job_vacancies/
+    config/          rutas del proyecto (data/, dashboards/)
+    sources/         un módulo por fuente: indeed, eurostat, ine, jooble
+    enrichment.py    diccionarios y columnas derivadas del texto de las ofertas
+    analysis.py      agregaciones: series anuales, estacionalidad, crecimiento, cruces
+    freshness.py     ¿puede haber datos nuevos? (estado por fuente)
+    history.py       actualización del histórico con las comprobaciones
+    visualization/   dashboards HTML (Plotly)
+    settings.py      claves leídas de .credentials
+    storage.py       parquet y snapshots diarios
+    scripts.py       CLI job-vacancies
+data/                descargas y estado (no se versiona)
+dashboards/          dashboards HTML
+notebooks/           análisis exploratorios
+tasks/               tareas de invoke
+tests/               pytest (sin red; las pruebas con descargas reales van con --slow)
+```
+
+## Desarrollo
+
+Python `~3.11` con Poetry, ruff, mypy `strict` y pytest. Código en inglés y textos (README,
+dashboards) en español. Las convenciones completas están en [`CLAUDE.md`](CLAUDE.md) y lo
+pendiente en [`TODO.md`](TODO.md).
+
+```bash
+invoke dev.all              # formato, lint, mypy y tests
+invoke dev.test --slow      # incluye las descargas reales
+```
 
 ## Versiones
 
-| Versión | Cambios |
-| --- | --- |
-| 0.1.0 | Estructura inicial, fuentes Indeed, Eurostat, INE y Jooble, dashboard del mercado de vacantes |
+| Versión | Fecha | Cambios |
+| --- | --- | --- |
+| 0.2.0 | 2026-12-14 | Columnas derivadas del texto de las ofertas (rol, seniority, modalidad, skills, experiencia, salario anual y bandas), cruces en el dashboard de Jooble con contador de datos y leyenda de la taxonomía, README ampliado |
+| 0.1.0 | 2026-12-14 | Estructura inicial; fuentes Indeed, Eurostat, INE y Jooble; dashboards histórico y de ofertas por separado; comprobaciones de frescura y de cuota |

@@ -87,54 +87,10 @@ AD_COLUMNS = [
 
 _TAGS = re.compile(r"<[^>]+>")
 
-# Seniority read from the title, checked in this order (the first match wins)
-_SENIORITY = (
-    ("principal", re.compile(r"\b(principal|staff|distinguished)\b", re.IGNORECASE)),
-    ("lead", re.compile(r"\b(lead|head|jefe|jefa|l[ií]der|manager|director)\b", re.IGNORECASE)),
-    (
-        "senior",
-        re.compile(r"\b(senior|sr\.?|s[eé]nior|expert|experto|experta)(\b|$)", re.IGNORECASE),
-    ),
-    (
-        "junior",
-        re.compile(r"\b(junior|jr\.?|trainee|becari[oa]|pr[aá]cticas|intern)(\b|$)", re.IGNORECASE),
-    ),
-)
-
-# Data scientist roles by title: the search also returns data engineers, analysts and others
-_DATA_SCIENTIST = re.compile(r"data scien|cient[ií]fic[oa]s?(/a)? de datos", re.IGNORECASE)
-
 
 def _clean(text: str) -> str:
     """Remove the HTML tags and entities of the snippets (e.g. ``<b>`` around the keywords)."""
     return " ".join(html.unescape(_TAGS.sub("", text)).split())
-
-
-def seniority(title: str) -> str:
-    """Classify the seniority of a job from its title.
-
-    Args:
-        title: Job title, e.g. ``"Senior Data Scientist"``.
-
-    Returns:
-        ``"principal"``, ``"lead"``, ``"senior"``, ``"junior"`` or ``"unspecified"``.
-    """
-    for level, pattern in _SENIORITY:
-        if pattern.search(title):
-            return level
-    return "unspecified"
-
-
-def is_data_scientist(title: str) -> bool:
-    """Tell whether a job title is a data scientist role (in English or Spanish).
-
-    Args:
-        title: Job title, e.g. ``"Científico/a de Datos"``.
-
-    Returns:
-        ``True`` for data scientist roles, ``False`` for any other (engineers, analysts...).
-    """
-    return bool(_DATA_SCIENTIST.search(title))
 
 
 class QuotaExceededError(Exception):
@@ -217,8 +173,9 @@ def parse_ads(jobs: list[dict[str, Any]]) -> pd.DataFrame:
         jobs: The ``jobs`` list of a search response.
 
     Returns:
-        One row per ad with the columns of ``AD_COLUMNS`` plus ``seniority`` and
-        ``is_data_scientist`` (both read from the title); empty strings become missing values.
+        One row per ad with the columns of ``AD_COLUMNS``; empty strings become missing
+        values. The columns derived from the text are added at analysis time
+        (``enrichment.enrich``), so a change of the dictionaries applies to every saved ad.
     """
     df = pd.DataFrame(jobs).reindex(columns=AD_COLUMNS)
     df["snippet"] = df["snippet"].fillna("").map(_clean)
@@ -227,8 +184,6 @@ def parse_ads(jobs: list[dict[str, Any]]) -> pd.DataFrame:
     # The id is a signed 64-bit integer; kept as text so no tool rounds it
     df["id"] = df["id"].astype("string")
     df["updated"] = pd.to_datetime(df["updated"], errors="coerce")
-    df["seniority"] = df["title"].fillna("").map(seniority)
-    df["is_data_scientist"] = df["title"].fillna("").map(is_data_scientist).astype(bool)
     return df
 
 

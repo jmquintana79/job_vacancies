@@ -62,18 +62,19 @@ def _ine(label: str, names: list[str]) -> pd.DataFrame:
 
 
 def _jooble() -> pd.DataFrame:
+    titles = ["Senior Data Scientist", "Data Engineer", "Lead Data Scientist"] * 4
     return pd.DataFrame(
         {
-            "id": ["1", "2"],
-            "updated": pd.to_datetime(["2026-12-01", "2026-12-10"]),
-            "title": ["Senior Data Scientist", "Data Engineer"],
-            "company": ["ACME", None],
-            "location": ["Madrid", "Madrid"],
-            "salary": ["de 60000 a 70000 €/año", None],
-            "link": ["https://example.com/1", "https://example.com/2"],
-            "seniority": ["senior", "unspecified"],
-            "is_data_scientist": [True, False],
-            "date": pd.to_datetime(["2026-12-14", "2026-12-14"]),
+            "id": [str(i) for i in range(12)],
+            "updated": pd.to_datetime(["2026-12-01", "2026-12-10", "2026-11-20"] * 4),
+            "title": titles,
+            "company": ["ACME", None, "Initech"] * 4,
+            "location": ["Madrid"] * 12,
+            "salary": ["de 60000 a 70000 €/año", None, "90000 €/año"] * 4,
+            "snippet": ["Python, SQL y machine learning, híbrido", "Spark y AWS", "remoto, LLM"]
+            * 4,
+            "link": [f"https://example.com/{i}" for i in range(12)],
+            "date": pd.to_datetime(["2026-12-14"] * 12),
         }
     )
 

@@ -26,48 +26,13 @@ def _ad(ad_id: int, updated: str = "2026-12-14T00:00:00.0000000") -> dict[str, A
 
 def test_parse_ads() -> None:
     df = jooble.parse_ads([_ad(-5630772074997265853)])
-    assert list(df.columns) == [*jooble.AD_COLUMNS, "seniority", "is_data_scientist"]
+    assert list(df.columns) == jooble.AD_COLUMNS
     row = df.iloc[0]
     assert row["id"] == "-5630772074997265853"
     assert row["title"] == "Senior Data Scientist"
     assert row["snippet"] == "...equipo de datos"
-    assert row["seniority"] == "senior"
-    assert row["is_data_scientist"]
     assert pd.isna(row["salary"])
     assert row["updated"] == pd.Timestamp("2026-12-14")
-
-
-@pytest.mark.parametrize(
-    ("title", "level"),
-    [
-        ("Principal Data Scientist", "principal"),
-        ("Lead Data Scientist", "lead"),
-        ("Head of Data Science", "lead"),
-        ("Senior Data Scientist", "senior"),
-        ("Data Scientist Sr.", "senior"),
-        ("Científico de Datos Sénior", "senior"),
-        ("Data Scientist Junior", "junior"),
-        ("Data Scientist", "unspecified"),
-        ("Leading insurer seeks Data Scientist", "unspecified"),
-    ],
-)
-def test_seniority(title: str, level: str) -> None:
-    assert jooble.seniority(title) == level
-
-
-@pytest.mark.parametrize(
-    ("title", "expected"),
-    [
-        ("Lead Data Scientist", True),
-        ("Data Science Manager", True),
-        ("Científico/a de Datos", True),
-        ("Cientifica de datos senior", True),
-        ("Senior Data Engineer", False),
-        ("Data Analyst", False),
-    ],
-)
-def test_is_data_scientist(title: str, expected: bool) -> None:
-    assert jooble.is_data_scientist(title) is expected
 
 
 class FakeApi:

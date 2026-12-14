@@ -59,3 +59,37 @@ def test_region_share() -> None:
     df = _quarterly("region", {analysis.INE_MADRID: [20] * 4, analysis.INE_TOTAL: [100] * 4})
     share = analysis.region_share(df.rename(columns={"value": "vacancies"}))
     assert share["share"].tolist() == [20.0]
+
+
+def _ads() -> pd.DataFrame:
+    from job_vacancies import enrichment
+
+    return enrichment.enrich(
+        pd.DataFrame(
+            {
+                "title": ["Senior Data Scientist"] * 6 + ["Data Engineer"] * 6,
+                "snippet": ["Python y SQL, remoto"] * 6 + ["Spark, híbrido"] * 6,
+                "salary": ["50000 €/año"] * 6 + [None] * 6,
+            }
+        )
+    )
+
+
+def test_skills_by_group() -> None:
+    share, per_group, used = analysis.skills_by_group(_ads(), "role")
+    assert used == 12
+    assert share.loc["data scientist", "python"] == 100
+    assert share.loc["data engineer", "python"] == 0
+    assert per_group["data engineer"] == 6
+
+
+def test_salary_stats_and_bands() -> None:
+    stats, used = analysis.salary_stats(_ads(), "skills", explode=True)
+    assert used == 6
+    assert set(stats["group"]) == {"python", "sql"}
+    assert stats["median"].tolist() == [50000.0, 50000.0]
+    share, used = analysis.band_distribution(
+        _ads(), "work_mode", "salary_band", ["40-50k", "50-60k"]
+    )
+    assert used == 6
+    assert share.loc["remoto", "50-60k"] == 100

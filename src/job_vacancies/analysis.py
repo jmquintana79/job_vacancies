@@ -215,21 +215,110 @@ def region_share(df: pd.DataFrame, region: str = INE_MADRID) -> pd.DataFrame:
 
 # %% JOOBLE
 
+# Minimum ads for a skill to appear in a cross table, and for a salary statistic to be shown
+MIN_SKILL_ADS = 5
+MIN_SALARY_ADS = 3
+
 
 def jooble_summary(ads: pd.DataFrame) -> dict[str, object]:
-    """Headline figures of the saved Jooble ads.
+    """Headline figures of the saved and enriched Jooble ads (``enrichment.enrich``).
 
     Args:
-        ads: Table of ``storage.load_snapshots`` on the Jooble snapshots.
+        ads: Enriched table of the saved snapshots.
 
     Returns:
-        Number of ads, of data scientist ads, share with salary (%) and the first and last
-        snapshot dates.
+        Number of ads, of data scientist ads, of ads with a parsed salary, with a known work
+        mode and with at least one skill, and the first and last snapshot dates.
     """
     return {
         "ads": len(ads),
         "data_scientist": int(ads["is_data_scientist"].sum()),
-        "with_salary": float(ads["salary"].notna().mean() * 100) if len(ads) else 0.0,
+        "with_salary": int(ads["salary_annual"].notna().sum()),
+        "with_mode": int((ads["work_mode"] != "sin dato").sum()),
+        "with_skills": int((ads["skills"].str.len() > 0).sum()),
         "first": ads["date"].min(),
         "last": ads["date"].max(),
     }
+
+
+def skills_by_group(
+    ads: pd.DataFrame, group: str, groups: list[str] | None = None, min_ads: int = MIN_SKILL_ADS
+) -> tuple[pd.DataFrame, pd.Series, int]:
+    """Share of the ads of each group that mention each skill.
+
+    Only ads with at least one skill count: an ad whose snippet names no technology says
+    nothing about what it asks, and would only dilute the shares.
+
+    Args:
+        ads: Enriched ads.
+        group: Column of the groups (``role``, ``seniority``...).
+        groups: Groups to keep, in this order; ``None`` for all.
+        min_ads: Skills mentioned by fewer ads (among those used) are left out.
+
+    Returns:
+        Table group x skill with the % of ads, the number of ads used per group, and the
+        total number of ads used.
+    """
+    data = ads[ads["skills"].str.len() > 0]
+    if groups is not None:
+        data = data[data[group].isin(groups)]
+    exploded = data[[group, "skills"]].explode("skills")
+    counts = exploded["skills"].value_counts()
+    keep = counts[counts >= min_ads].index
+    per_group = data[group].value_counts()
+    table = pd.crosstab(exploded[group], exploded["skills"])
+    table = table.reindex(columns=[s for s in counts.index if s in keep], fill_value=0)
+    if groups is not None:
+        table = table.reindex([g for g in groups if g in per_group.index], fill_value=0)
+    share = table.div(per_group.reindex(table.index), axis=0) * 100
+    return share, per_group.reindex(share.index), len(data)
+
+
+def salary_stats(
+    ads: pd.DataFrame, column: str, explode: bool = False, min_ads: int = MIN_SALARY_ADS
+) -> tuple[pd.DataFrame, int]:
+    """Median and quartiles of the yearly salary by the values of a column.
+
+    Args:
+        ads: Enriched ads.
+        column: Column to group by (``seniority``, ``work_mode``, ``skills``...).
+        explode: The column holds lists (skills): an ad counts once for each value.
+        min_ads: Groups with fewer ads with a salary are left out.
+
+    Returns:
+        Table with ``group``, ``n``, ``median``, ``q1`` and ``q3`` sorted by median, and the
+        number of ads used (with a salary and a known value).
+    """
+    data = ads[ads["salary_annual"].notna()][[column, "salary_annual"]]
+    if explode:
+        data = data.explode(column)
+    data = data[data[column].notna() & (data[column] != "sin dato")]
+    stats = data.groupby(column)["salary_annual"].agg(
+        n="size", median="median", q1=lambda v: v.quantile(0.25), q3=lambda v: v.quantile(0.75)
+    )
+    stats = stats[stats["n"] >= min_ads].sort_values("median").reset_index()
+    used = data.index.nunique()
+    return stats.rename(columns={column: "group"}), used
+
+
+def band_distribution(
+    ads: pd.DataFrame, group: str, band_col: str, bands: list[str]
+) -> tuple[pd.DataFrame, int]:
+    """Share of each band within each group (both known), e.g. work mode x salary band.
+
+    Args:
+        ads: Enriched ads.
+        group: Column of the groups.
+        band_col: Column of the bands.
+        bands: Band labels, in order.
+
+    Returns:
+        Table group x band with the % of ads of the group (rows add up to 100), with the
+        number of ads per group in the ``n`` column, and the total number of ads used.
+    """
+    data = ads[(ads[group] != "sin dato") & (ads[band_col] != "sin dato")]
+    table = pd.crosstab(data[group], data[band_col]).reindex(columns=bands, fill_value=0)
+    n = table.sum(axis=1)
+    share = table.div(n, axis=0) * 100
+    share["n"] = n
+    return share, len(data)

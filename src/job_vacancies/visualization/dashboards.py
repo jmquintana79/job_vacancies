@@ -14,7 +14,7 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-from job_vacancies import analysis
+from job_vacancies import analysis, enrichment
 from job_vacancies.config import DASHBOARDS_DIR, source_dir
 from job_vacancies.storage import load_snapshots
 
@@ -465,23 +465,38 @@ def ine_section(regions: pd.DataFrame, sectors: pd.DataFrame) -> tuple[list[go.F
     return [madrid, share_fig, growth_fig, season, multiples], findings
 
 
-def jooble_section(ads: pd.DataFrame) -> tuple[list[go.Figure], list[str], str]:
-    """Charts, findings and table of the saved Jooble ads (early data)."""
-    summary = analysis.jooble_summary(ads)
-    ds = ads[ads["is_data_scientist"]]
-    order = ["principal", "lead", "senior", "unspecified", "junior"]
-    names = {
-        "principal": "Principal / Staff",
-        "lead": "Lead / Head / Manager",
-        "senior": "Senior",
-        "unspecified": "Sin nivel en el título",
-        "junior": "Junior",
-    }
-    counts = ds["seniority"].value_counts().reindex(order, fill_value=0)
-    seniority = go.Figure(
+# Sequential blue ramp (palette steps 100 -> 650) for shares and ordered bands
+SEQUENTIAL = [
+    [0.0, "#f4f8fe"],
+    [0.15, "#cce3fd"],
+    [0.4, "#84b9f3"],
+    [0.7, "#2370cd"],
+    [1.0, "#0f4a96"],
+]
+BAND_COLORS = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#0f4a96"]
+
+SENIORITY_ORDER = ["principal", "lead", "senior", "junior", enrichment.NOT_STATED]
+SENIORITY_NAMES = {
+    "principal": "Principal / Staff",
+    "lead": "Lead / Head / Manager",
+    "senior": "Senior",
+    "junior": "Junior",
+    enrichment.NOT_STATED: "Sin nivel en el título",
+}
+ROLE_ORDER = [term.name for term in enrichment.ROLES] + [enrichment.OTHER_ROLE]
+
+
+def _counter(title: str, used: int, total: int, criterion: str) -> str:
+    """Chart title with the counter of the ads used, on a second line."""
+    return f"{title}<br><sup>n = {_fmt(used)} de {_fmt(total)} ofertas · {criterion}</sup>"
+
+
+def _bar_counts(counts: pd.Series, title: str, height: int = 320) -> go.Figure:
+    """Horizontal bars of counts, largest first."""
+    fig = go.Figure(
         go.Bar(
             x=counts.to_numpy(),
-            y=[names[s] for s in counts.index],
+            y=[str(i) for i in counts.index],
             orientation="h",
             marker={"color": BLUE},
             text=counts.to_numpy(),
@@ -490,24 +505,231 @@ def jooble_section(ads: pd.DataFrame) -> tuple[list[go.Figure], list[str], str]:
             hovertemplate="%{y}: %{x} ofertas<extra></extra>",
         )
     )
-    _layout(seniority, "Ofertas de data scientist por nivel (según el título)", 300)
-    seniority.update_yaxes(autorange="reversed")
+    _layout(fig, title, height)
+    fig.update_layout(margin={"t": 70})
+    fig.update_yaxes(autorange="reversed")
+    return fig
 
-    companies = ads["company"].value_counts().head(15).sort_values()
-    company_fig = go.Figure(
-        go.Bar(
-            x=companies.to_numpy(),
-            y=companies.index,
-            orientation="h",
-            marker={"color": BLUE},
-            text=companies.to_numpy(),
-            textposition="outside",
-            cliponaxis=False,
-            hovertemplate="%{y}: %{x} ofertas<extra></extra>",
+
+def _share_heatmap(
+    share: pd.DataFrame, per_group: pd.Series, title: str, labels: dict[str, str] | None = None
+) -> go.Figure:
+    """Heatmap group x skill with the % of ads that mention each skill."""
+    labels = labels or {}
+    rows = [f"{labels.get(g, g)} (n={int(per_group[g])})" for g in share.index]
+    text = share.map(lambda v: f"{v:.0f}").to_numpy()
+    fig = go.Figure(
+        go.Heatmap(
+            z=share.to_numpy(),
+            x=list(share.columns),
+            y=rows,
+            zmin=0,
+            zmax=100,
+            colorscale=SEQUENTIAL,
+            xgap=2,
+            ygap=2,
+            text=text,
+            texttemplate="%{text}",
+            textfont={"size": 11},
+            colorbar={"title": "% ofertas", "ticksuffix": " %", "thickness": 12},
+            hovertemplate="%{y}<br>%{x}: %{z:.0f} % de las ofertas<extra></extra>",
         )
     )
-    _layout(company_fig, "Empresas con más ofertas de datos (todas las búsquedas)", 480)
+    _layout(fig, title, 36 * len(rows) + 190)
+    fig.update_layout(margin={"t": 70, "b": 90})
+    fig.update_xaxes(tickangle=-40)
+    fig.update_yaxes(autorange="reversed", gridcolor="white")
+    return fig
 
+
+def _salary_ranges(
+    stats: pd.DataFrame, title: str, labels: dict[str, str] | None = None
+) -> go.Figure:
+    """Median yearly salary with its interquartile range, one row per group."""
+    labels = labels or {}
+    names = [f"{labels.get(g, g)} (n={n})" for g, n in zip(stats["group"], stats["n"], strict=True)]
+    fig = go.Figure(
+        go.Scatter(
+            x=stats["median"],
+            y=names,
+            mode="markers",
+            marker={"color": BLUE, "size": 10},
+            error_x={
+                "type": "data",
+                "symmetric": False,
+                "array": stats["q3"] - stats["median"],
+                "arrayminus": stats["median"] - stats["q1"],
+                "color": BLUE_LIGHT,
+                "thickness": 6,
+                "width": 0,
+            },
+            customdata=stats[["q1", "q3"]].to_numpy(),
+            hovertemplate=(
+                "%{y}<br>Mediana: %{x:,.0f} €<br>P25-P75: %{customdata[0]:,.0f} - "
+                "%{customdata[1]:,.0f} €<extra></extra>"
+            ),
+        )
+    )
+    _layout(fig, title, max(260, 32 * len(stats) + 130))
+    fig.update_layout(margin={"t": 70})
+    fig.update_xaxes(
+        title_text="Salario bruto anual (€)", showgrid=True, gridcolor=GRAY_LIGHT, tickformat=",.0f"
+    )
+    return fig
+
+
+def _band_bars(
+    share: pd.DataFrame, bands: list[str], title: str, labels: dict[str, str] | None = None
+) -> go.Figure:
+    """100 % stacked horizontal bars of ordered bands, one bar per group."""
+    labels = labels or {}
+    rows = [
+        f"{labels.get(g, g)} (n={int(n)})" for g, n in zip(share.index, share["n"], strict=True)
+    ]
+    fig = go.Figure()
+    for band_label, color in zip(bands, BAND_COLORS, strict=False):
+        fig.add_trace(
+            go.Bar(
+                x=share[band_label],
+                y=rows,
+                orientation="h",
+                name=band_label,
+                marker={"color": color, "line": {"color": "white", "width": 2}},
+                hovertemplate=f"%{{y}}<br>{band_label}: %{{x:.0f}} %<extra></extra>",
+            )
+        )
+    _layout(fig, title, max(240, 50 * len(rows) + 150))
+    fig.update_layout(
+        barmode="stack",
+        margin={"t": 70},
+        legend={"orientation": "h", "y": -0.2, "traceorder": "normal"},
+    )
+    fig.update_xaxes(ticksuffix=" %", range=[0, 100])
+    return fig
+
+
+def jooble_section(ads: pd.DataFrame) -> tuple[list[tuple[str, list[go.Figure]]], list[str], str]:
+    """Charts by block, findings and table of the saved Jooble ads.
+
+    Args:
+        ads: Saved snapshots; the text columns are derived here (``enrichment.enrich``).
+
+    Returns:
+        Blocks of (heading, charts), the key findings and the HTML table of the senior,
+        lead and principal data scientist ads.
+    """
+    ads = enrichment.enrich(ads)
+    summary = analysis.jooble_summary(ads)
+    total = len(ads)
+
+    # Profile of the ads
+    roles = ads["role"].value_counts().reindex(ROLE_ORDER, fill_value=0)
+    role_fig = _bar_counts(roles, _counter("Ofertas por rol", total, total, "todas"))
+    modes = ads.loc[ads["work_mode"] != enrichment.NOT_STATED, "work_mode"].value_counts()
+    mode_fig = _bar_counts(
+        modes,
+        _counter("Modalidad", int(modes.sum()), total, "las que la mencionan"),
+        260,
+    )
+    with_skills = ads[ads["skills"].str.len() > 0]
+    top = with_skills["skills"].explode().value_counts().head(20)
+    top_fig = _bar_counts(
+        (top / len(with_skills) * 100).round(0).astype(int),
+        _counter(
+            "Skills más pedidas (% de ofertas)",
+            len(with_skills),
+            total,
+            "con al menos una skill en título o extracto",
+        ),
+        560,
+    )
+    top_fig.update_traces(texttemplate="%{x} %", hovertemplate="%{y}: %{x} %<extra></extra>")
+
+    # Cross tables
+    share, per_group, used = analysis.skills_by_group(ads, "role", ROLE_ORDER)
+    role_skills = _share_heatmap(
+        share,
+        per_group,
+        _counter(
+            "Rol vs skills: % de ofertas de cada rol que piden cada skill",
+            used,
+            total,
+            f"con al menos una skill; skills con {analysis.MIN_SKILL_ADS}+ ofertas",
+        ),
+    )
+    share, per_group, used = analysis.skills_by_group(ads, "seniority", SENIORITY_ORDER)
+    seniority_skills = _share_heatmap(
+        share,
+        per_group,
+        _counter(
+            "Seniority vs skills: % de ofertas de cada nivel que piden cada skill",
+            used,
+            total,
+            f"con al menos una skill; skills con {analysis.MIN_SKILL_ADS}+ ofertas",
+        ),
+        SENIORITY_NAMES,
+    )
+    stats, used = analysis.salary_stats(ads, "skills", explode=True)
+    skill_salary = _salary_ranges(
+        stats,
+        _counter(
+            "Skills vs salario: mediana y rango P25-P75",
+            used,
+            total,
+            f"con salario anual y alguna skill; skills con {analysis.MIN_SALARY_ADS}+ " "salarios",
+        ),
+    )
+    bands = [label for label, _ in enrichment.SALARY_BANDS]
+    share, used = analysis.band_distribution(ads, "work_mode", "salary_band", bands)
+    mode_salary = _band_bars(
+        share,
+        bands,
+        _counter(
+            "Modalidad vs banda salarial (% de ofertas de cada modalidad)",
+            used,
+            total,
+            "con modalidad y salario",
+        ),
+    )
+
+    # Extra crosses for a Lead / Principal search
+    stats, used = analysis.salary_stats(ads, "seniority")
+    seniority_salary = _salary_ranges(
+        stats,
+        _counter("Seniority vs salario", used, total, "con salario y nivel en el título"),
+        SENIORITY_NAMES,
+    )
+    stats, used = analysis.salary_stats(ads, "role")
+    role_salary = _salary_ranges(
+        stats,
+        _counter("Rol vs salario", used, total, "con salario"),
+    )
+    exp_bands = [label for label, _ in enrichment.EXPERIENCE_BANDS]
+    share, used = analysis.band_distribution(ads, "seniority", "experience_band", exp_bands)
+    share = share.reindex([s for s in SENIORITY_ORDER if s in share.index])
+    seniority_experience = _band_bars(
+        share,
+        exp_bands,
+        _counter(
+            "Experiencia pedida por nivel",
+            used,
+            total,
+            "con nivel en el título y años de experiencia en el texto",
+        ),
+        SENIORITY_NAMES,
+    )
+    senior_ads = ads[ads["seniority"].isin(["principal", "lead", "senior"])]
+    companies = senior_ads["company"].value_counts().head(15)
+    company_fig = _bar_counts(
+        companies,
+        _counter(
+            "Empresas con más ofertas senior, lead o principal",
+            len(senior_ads),
+            total,
+            "todos los roles de datos",
+        ),
+        480,
+    )
     month = ads.dropna(subset=["updated"]).groupby(ads["updated"].dt.to_period("M")).size()
     month_fig = go.Figure(
         go.Bar(
@@ -517,35 +739,108 @@ def jooble_section(ads: pd.DataFrame) -> tuple[list[go.Figure], list[str], str]:
             hovertemplate="%{x}: %{y} ofertas<extra></extra>",
         )
     )
-    _layout(month_fig, "Mes de publicación de las ofertas guardadas", 300)
+    _layout(month_fig, _counter("Mes de publicación", int(month.sum()), total, "con fecha"), 300)
+    month_fig.update_layout(margin={"t": 70})
 
-    senior = ds[ds["seniority"].isin(["principal", "lead", "senior"])].sort_values(
-        "updated", ascending=False
-    )
+    blocks = [
+        ("Perfil de las ofertas", [role_fig, mode_fig, top_fig]),
+        ("Cruces principales", [role_skills, seniority_skills, skill_salary, mode_salary]),
+        (
+            "Más cruces: nivel, salario y experiencia",
+            [seniority_salary, role_salary, seniority_experience],
+        ),
+        ("Empresas y fechas", [company_fig, month_fig]),
+    ]
+
+    # Table of the senior, lead and principal data scientist ads
+    ds = ads[ads["is_data_scientist"] & ads["seniority"].isin(["principal", "lead", "senior"])]
+    ds = ds.sort_values("updated", ascending=False)
+
+    def _salary_cell(row: pd.Series) -> str:
+        if pd.isna(row["salary"]):
+            return ""
+        parsed = "" if pd.isna(row["salary_annual"]) else f" ({row['salary_band']})"
+        return html.escape(str(row["salary"])) + parsed
+
+    def _day(value: object) -> str:
+        return "" if pd.isna(value) else pd.Timestamp(str(value)).strftime("%Y-%m-%d")
+
     rows = "".join(
         "<tr>"
-        f"<td>{'' if pd.isna(r.updated) else f'{r.updated:%Y-%m-%d}'}</td>"
-        f"<td><a href='{html.escape(str(r.link))}' target='_blank' rel='noopener'>"
-        f"{html.escape(str(r.title))}</a></td>"
-        f"<td>{html.escape(str(r.company or ''))}</td>"
-        f"<td>{html.escape(names[str(r.seniority)])}</td>"
-        f"<td>{html.escape(str(r.location or ''))}</td>"
-        f"<td>{'' if pd.isna(r.salary) else html.escape(str(r.salary))}</td>"
+        f"<td>{_day(r['updated'])}</td>"
+        f"<td><a href='{html.escape(str(r['link']))}' target='_blank' rel='noopener'>"
+        f"{html.escape(str(r['title']))}</a></td>"
+        f"<td>{html.escape(str(r['company'] or ''))}</td>"
+        f"<td>{html.escape(SENIORITY_NAMES[str(r['seniority'])])}</td>"
+        f"<td>{html.escape(str(r['work_mode']))}</td>"
+        f"<td>{html.escape(', '.join(r['skills']))}</td>"
+        f"<td>{_salary_cell(r)}</td>"
         "</tr>"
-        for r in senior.itertuples()
+        for _, r in ds.iterrows()
     )
     table = (
         "<table><thead><tr><th>Fecha</th><th>Puesto</th><th>Empresa</th><th>Nivel</th>"
-        "<th>Ubicación</th><th>Salario</th></tr></thead><tbody>" + rows + "</tbody></table>"
+        "<th>Modalidad</th><th>Skills</th><th>Salario</th></tr></thead><tbody>"
+        + rows
+        + "</tbody></table>"
     )
+
+    def pct(value: object) -> str:
+        return _fmt(int(str(value)) / total * 100, 0) + " %"
+
     findings = [
-        f"{summary['ads']} ofertas de datos guardadas, {summary['data_scientist']} de data "
-        f"scientist; solo el {_fmt(float(str(summary['with_salary'])), 0)} % publica salario.",
+        f"{_fmt(total)} ofertas de datos guardadas, {summary['data_scientist']} de data "
+        f"scientist ({len(ds)} senior, lead o principal).",
+        f"Información disponible: skills en el {pct(summary['with_skills'])}, modalidad en el "
+        f"{pct(summary['with_mode'])} y salario anual en el {pct(summary['with_salary'])} de "
+        "las ofertas. «Sin dato» significa que el título y el extracto no lo mencionan, no que "
+        "no exista.",
         f"Descargas del {summary['first']:%d-%m-%Y} al {summary['last']:%d-%m-%Y}, con ofertas "
-        f"publicadas entre el {ads['updated'].min():%d-%m-%Y} y el {ads['updated'].max():%d-%m-%Y}: "
-        "todavía pocas para ver tendencias; crecerá con cada <code>invoke collect.daily</code>.",
+        f"publicadas entre el {ads['updated'].min():%d-%m-%Y} y el "
+        f"{ads['updated'].max():%d-%m-%Y}. Los cruces ganarán fiabilidad con cada "
+        "<code>invoke collect.daily</code>: mira siempre su n.",
     ]
-    return [seniority, company_fig, month_fig], findings, table
+    return blocks, findings, table
+
+
+def taxonomy_legend() -> str:
+    """HTML legend of the dictionaries that classify the ads (built from ``enrichment``)."""
+
+    def rows(terms: Iterable[enrichment.Term], with_family: bool = False) -> str:
+        return "".join(
+            "<tr>"
+            + (f"<td>{html.escape(t.family)}</td>" if with_family else "")
+            + f"<td><b>{html.escape(t.name)}</b></td><td>{html.escape(t.examples)}</td></tr>"
+            for t in terms
+        )
+
+    def table(title: str, body: str, with_family: bool = False) -> str:
+        head = "<th>Familia</th>" if with_family else ""
+        return (
+            f"<h3>{title}</h3><table><thead><tr>{head}<th>Valor</th><th>Sinónimos que lo "
+            f"activan (ejemplos)</th></tr></thead><tbody>{body}</tbody></table>"
+        )
+
+    salary = ", ".join(label for label, _ in enrichment.SALARY_BANDS)
+    experience = ", ".join(label for label, _ in enrichment.EXPERIENCE_BANDS)
+    return (
+        "<p>Cada oferta solo trae título y un extracto de unas 270 letras. Las columnas se "
+        "deducen buscando sinónimos (en inglés y en español, sin tildes ni mayúsculas) y se "
+        "unifican en un valor canónico. <b>Rol y nivel</b> salen solo del título; "
+        "<b>modalidad, skills y experiencia</b>, del título y el extracto. Si nada coincide, "
+        "el valor es «sin dato» (rol: «otros»). En rol, nivel y modalidad gana el primer "
+        "valor de la tabla que coincida; una oferta puede tener varias skills.</p>"
+        + table("Rol", rows(enrichment.ROLES))
+        + table("Nivel (seniority)", rows(enrichment.SENIORITIES))
+        + table("Modalidad", rows(enrichment.WORK_MODES))
+        + table("Skills", rows(enrichment.SKILLS, with_family=True), with_family=True)
+        + "<h3>Salario y experiencia</h3><ul>"
+        "<li><b>Salario</b>: bruto anual en euros, punto medio del rango publicado; el mensual "
+        "se multiplica por 12 y los importes por día u hora, o en otra moneda, se descartan. "
+        f"Bandas: {salary}.</li>"
+        "<li><b>Experiencia</b>: los años mínimos que pide el texto («3+ años», «2-4 years»). "
+        f"Bandas: {experience}.</li></ul>"
+    )
 
 
 # %% PAGE
@@ -767,13 +1062,17 @@ def build_jooble_dashboard(ads: pd.DataFrame, path: Path, today: date | None = N
     """
     today = today or date.today()
     page = _Page()
+    blocks: list[tuple[str, list[go.Figure]]] = []
+    if not ads.empty:
+        blocks, findings, table = jooble_section(ads)
+    anchors = [(f"b{i}", title) for i, (title, _) in enumerate(blocks)]
     _open_page(
         page,
         "Tus ofertas: data scientist en la Comunidad de Madrid",
         f"Generado el {today:%d-%m-%Y} con <code>invoke collect.daily</code>, con las ofertas "
         "guardadas de Jooble. El contexto del mercado está en "
         f"<a href='{HISTORY_NAME}.html'>el dashboard histórico</a>.",
-        [("resumen", "Resumen"), ("ofertas", "Ofertas senior, lead y principal")],
+        [*anchors, ("ofertas", "Ofertas senior+"), ("leyenda", "Cómo se clasifica")],
     )
     if ads.empty:
         page.add(
@@ -781,18 +1080,23 @@ def build_jooble_dashboard(ads: pd.DataFrame, path: Path, today: date | None = N
             "<code>invoke collect.daily</code>.</p>"
         )
         return _write(page, path)
-    figs, findings, table = jooble_section(ads)
     page.add(
-        "<p class='warn' id='resumen'>Datos incipientes: el histórico empieza con la primera "
-        "descarga. El nivel y el rol se deducen del título; la búsqueda «data scientist» "
-        "también devuelve otros puestos de datos.</p>"
+        "<p class='warn'>Datos incipientes: el histórico empieza con la primera descarga y "
+        "cada gráfico indica cuántas ofertas usa (n). Rol, nivel, modalidad, skills y salario "
+        "se deducen del texto: ver <a href='#leyenda'>cómo se clasifica</a>.</p>"
     )
     page.findings(findings)
-    page.charts(figs, pairs=[(0, 2)])
+    for (anchor, _), (title, figs) in zip(anchors, blocks, strict=True):
+        page.add(f"<h2 id='{anchor}'>{title}</h2>")
+        pairs = [(1, 2)] if len(figs) == 3 and title.startswith("Perfil") else []
+        if title.startswith("Empresas"):
+            pairs = [(0, 1)]
+        page.charts(figs, pairs=pairs)
     page.add(
         "<h2 id='ofertas'>Ofertas senior, lead y principal de data scientist</h2>"
         f"<div class='tablewrap'>{table}</div>"
     )
+    page.add(f"<h2 id='leyenda'>Cómo se clasifican las ofertas</h2>{taxonomy_legend()}")
     return _write(page, path)
 
 
