@@ -96,5 +96,19 @@ def test_build_history_dashboard(tmp_path: Path) -> None:
 def test_build_jooble_dashboard(tmp_path: Path) -> None:
     page = dashboards.build_jooble_dashboard(_jooble(), tmp_path / "j.html").read_text("utf-8")
     assert "Senior Data Scientist" in page
+    assert "sin clasificar" in page  # no companies table: every sector unclassified
     empty = dashboards.build_jooble_dashboard(pd.DataFrame(), tmp_path / "e.html")
     assert "Todavía no hay ofertas guardadas" in empty.read_text(encoding="utf-8")
+
+
+def test_jooble_dashboard_with_sectors(tmp_path: Path) -> None:
+    from job_vacancies import companies
+
+    ads = _jooble()
+    path = tmp_path / "companies.csv"
+    companies.update(ads["company"], path=path, lookup=None)
+    page = dashboards.build_jooble_dashboard(
+        ads, tmp_path / "j.html", company_table=companies.load(path)
+    ).read_text("utf-8")
+    assert "id='sectores'" in page
+    assert "<th>Sector</th>" in page

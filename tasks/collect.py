@@ -9,6 +9,8 @@ Examples::
     invoke collect.history --force    # download them anyway
     invoke collect.daily              # new data scientist ads in Madrid since the last run
     invoke collect.daily --full       # every ad, ignoring the previous runs
+    invoke collect.companies          # classify the new companies (also done by daily)
+    invoke collect.companies --force  # classify every company again, except manual rows
 """
 
 # %% IMPORTS
@@ -50,3 +52,9 @@ def daily(
     options = f'--location "{location}" --queries {quoted} --max-ads {max_ads}'
     options += (" --full" if full else "") + (" --force" if force else "")
     ctx.run(f"{CLI} daily {options}")
+
+
+@task(help={"force": "Classify every company again, except the manual rows."})
+def companies(ctx: Context, force: bool = False) -> None:
+    """Unify the company names, classify their sector and rebuild the Jooble dashboard."""
+    ctx.run(f"{CLI} companies{' --force' if force else ''}")

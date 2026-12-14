@@ -55,7 +55,9 @@ Se genera con `invoke collect.daily`, con todas las ofertas guardadas:
   banda salarial.
 - **Más cruces**: salario por rol y experiencia pedida por nivel.
 - **Fecha de publicación**: ofertas por mes.
-- **Empresas**: tabla de empresas ordenada por número de ofertas senior, lead o principal, con cuántas son de data scientist y cuántas de lead o principal; se ven las 10 primeras y el resto con scroll.
+- **Sectores**: tabla de sectores de las empresas que publican ofertas senior, lead o principal
+  (ver [Sector de las empresas](#sector-de-las-empresas)).
+- **Empresas**: tabla de empresas, con su sector, ordenada por número de ofertas senior, lead o principal, con cuántas son de data scientist y cuántas de lead o principal; se ven las 10 primeras y el resto con scroll.
 - **Tabla** de ofertas senior, lead y principal de data scientist, con enlace, modalidad, skills y
   salario.
 - **Leyenda** con la taxonomía usada para clasificar las ofertas.
@@ -104,6 +106,36 @@ partir de ellos.
 el extracto es un trozo de la descripción. Las columnas se calculan al analizar, no al descargar,
 así que un cambio en los diccionarios se aplica a todas las ofertas ya guardadas.
 
+## Sector de las empresas
+
+Jooble no dice a qué se dedica cada empresa, así que el proyecto mantiene una tabla propia,
+[`reference/companies.csv`](reference/companies.csv), que sí se versiona: solo lleva nombres de
+empresa y sectores, no ofertas.
+
+1. **Nombres unificados**: el nombre se pasa a minúsculas, sin tildes y sin forma jurídica ni
+   país ("Johnson & Johnson España, S.L." → `johnson & johnson`), y los nombres casi iguales
+   (similitud ≥ 90 con `rapidfuzz`) se juntan como alias de la misma empresa.
+2. **Sector**, en este orden:
+   1. Lista de recruiters y ETT (Hays, Michael Page, Adecco, Randstad...): `Recruiter / ETT`. En
+      sus ofertas el sector es el de la consultora, no el del cliente final.
+   2. Wikidata: la industria de la empresa (propiedad P452), traducida a los sectores de abajo.
+      Solo se acepta si el nombre coincide y la empresa tiene industria, y se guarda su id
+      (`wikidata_id`) para poder comprobarlo.
+   3. Palabras clave del nombre ("banco", "seguros", "energía"...).
+   4. Lo que no encaja queda como `sin clasificar`.
+3. **A mano**: cambia `sector` y pon `source` = `manual`; esas filas no se vuelven a tocar.
+
+Sectores: Recruiter / ETT, Seguros, Banca y finanzas, Salud y farma, Energía y utilities,
+Telecomunicaciones, Consultoría y servicios IT, Tecnología y software, Retail y consumo, Industria
+y automoción, Transporte y logística, Medios y entretenimiento, Sector público y educación,
+Inmobiliaria y construcción, Turismo y hostelería, Otros (Wikidata da una industria que no encaja)
+y sin clasificar. Las reglas están en [`companies.py`](src/job_vacancies/companies.py).
+
+`invoke collect.daily` clasifica solo las empresas nuevas al terminar la descarga (no gasta cuota
+de Jooble). Wikidata limita a los clientes rápidos, así que hay una pausa de un segundo por
+empresa: la primera clasificación de todas tarda unos minutos y las diarias, segundos. Si Wikidata
+falla, se avisa por terminal, se usan solo las palabras clave y la recogida sigue.
+
 ## Comandos
 
 ```bash
@@ -112,6 +144,8 @@ invoke collect.history --force    # descarga aunque no se esperen datos nuevos
 invoke collect.daily              # ofertas nuevas de Jooble desde la última ejecución + dashboard
 invoke collect.daily --full       # todas las ofertas, ignorando las ejecuciones anteriores
 invoke collect.daily --force      # aunque la última ejecución fuera hace menos de una hora
+invoke collect.companies          # clasifica las empresas nuevas (ya lo hace collect.daily)
+invoke collect.companies --force  # reclasifica todas, salvo las filas manuales
 invoke dashboards.build           # regenera los dashboards sin descargar (--name history|jooble)
 invoke dashboards.open            # abre los dashboards en el navegador
 invoke dev.all                    # formato, lint, mypy y tests (antes de cada commit)
@@ -157,6 +191,7 @@ src/job_vacancies/
     config/          rutas del proyecto (data/, dashboards/)
     sources/         un módulo por fuente: indeed, eurostat, ine, jooble
     enrichment.py    diccionarios y columnas derivadas del texto de las ofertas
+    companies.py     nombres de empresa unificados y su sector
     analysis.py      agregaciones: series anuales, estacionalidad, crecimiento, cruces
     freshness.py     ¿puede haber datos nuevos? (estado por fuente)
     history.py       actualización del histórico con las comprobaciones
@@ -165,6 +200,7 @@ src/job_vacancies/
     storage.py       parquet y snapshots diarios
     scripts.py       CLI job-vacancies
 data/                descargas y estado (no se versiona)
+reference/           tablas de referencia editables a mano (companies.csv)
 dashboards/          dashboards HTML
 notebooks/           análisis exploratorios
 tasks/               tareas de invoke
@@ -186,6 +222,7 @@ invoke dev.test --slow      # incluye las descargas reales
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 0.3.0 | 2026-12-14 | Sector de las empresas: nombres unificados (`rapidfuzz`) y sector por lista de recruiters, Wikidata y palabras clave en `reference/companies.csv`; tabla de sectores y columna Sector en el dashboard de Jooble; `invoke collect.companies` |
 | 0.2.3 | 2026-12-14 | Dashboard de Jooble: tabla de empresas por ofertas senior, lead o principal (10 visibles y el resto con scroll) en lugar de la gráfica |
 | 0.2.2 | 2026-12-14 | Dashboard de Jooble: la gráfica de empresas muestra todas las que tienen 2 o más ofertas senior, lead o principal, en lugar del top 15 |
 | 0.2.1 | 2026-12-14 | Dashboard de Jooble: se quita el cruce seniority vs salario |

@@ -31,6 +31,9 @@ Recopilación de vacantes de empleo en Madrid, actuales e históricas, para aná
 - Las columnas derivadas del texto de las ofertas (rol, skills, salario...) salen de los
   diccionarios de `enrichment.py`, que también generan la leyenda del dashboard: cambia los
   sinónimos solo ahí.
+- El sector de las empresas está en `reference/companies.csv` (versionado; `companies.py`): lista
+  de recruiters, Wikidata y palabras clave, sin LLM ni API de pago (decisión del usuario). Las
+  filas con `source` = `manual` no se sobrescriben nunca.
 
 ## Trabajo con el usuario
 

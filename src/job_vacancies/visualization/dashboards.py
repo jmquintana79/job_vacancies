@@ -14,7 +14,7 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-from job_vacancies import analysis, enrichment
+from job_vacancies import analysis, companies, enrichment
 from job_vacancies.config import DASHBOARDS_DIR, source_dir
 from job_vacancies.storage import load_snapshots
 
@@ -609,19 +609,24 @@ def _band_bars(
 
 
 def jooble_section(
-    ads: pd.DataFrame,
+    ads: pd.DataFrame, company_table: pd.DataFrame | None = None
 ) -> tuple[list[tuple[str, list[go.Figure]]], list[str], dict[str, str]]:
     """Charts by block, findings and table of the saved Jooble ads.
 
     Args:
         ads: Saved snapshots; the text columns are derived here (``enrichment.enrich``).
+        company_table: ``reference/companies.csv`` (``companies.load``), to unify the company
+            names and add their sector; without it every sector is unclassified.
 
     Returns:
         Blocks of (heading, charts), the key findings and the HTML tables by anchor:
-        ``empresas`` (companies ranked by senior+ ads) and ``ofertas`` (senior+ data
-        scientist ads).
+        ``sectores``, ``empresas`` (companies ranked by senior+ ads) and ``ofertas``
+        (senior+ data scientist ads).
     """
     ads = enrichment.enrich(ads)
+    if company_table is None:
+        company_table = pd.DataFrame(columns=companies.COLUMNS)
+    ads = companies.add_sector(ads, company_table)
     summary = analysis.jooble_summary(ads)
     total = len(ads)
 
@@ -774,6 +779,7 @@ def jooble_section(
         "<tr>"
         f"<td>{i}</td>"
         f"<td>{html.escape(str(r['company']))}</td>"
+        f"<td>{html.escape(str(r['sector']))}</td>"
         f"<td>{int(r['ads'])}</td>"
         f"<td>{int(r['data_scientist'])}</td>"
         f"<td>{int(r['lead_principal'])}</td>"
@@ -790,8 +796,42 @@ def jooble_section(
         + _fmt(total)
         + " ofertas. Se ven las 10 primeras; desliza para ver el resto.</p>"
         "<div class='tablewrap top10'><table><thead><tr><th>#</th><th>Empresa</th>"
-        "<th>Ofertas senior+</th><th>De data scientist</th><th>Lead o principal</th>"
-        "<th>Última publicación</th></tr></thead><tbody>" + company_rows + "</tbody></table></div>"
+        "<th>Sector</th><th>Ofertas senior+</th><th>De data scientist</th>"
+        "<th>Lead o principal</th><th>Última publicación</th></tr></thead><tbody>"
+        + company_rows
+        + "</tbody></table></div>"
+    )
+
+    # Sectors of those companies (from reference/companies.csv)
+    sectors = analysis.sector_ranking(
+        senior_ads.dropna(subset=["company"]),
+        last=companies.NOT_CLASSIFIED,
+    )
+    sector_rows = "".join(
+        "<tr>"
+        f"<td>{i}</td>"
+        f"<td>{html.escape(str(r['sector']))}</td>"
+        f"<td>{int(r['companies'])}</td>"
+        f"<td>{int(r['ads'])}</td>"
+        f"<td>{int(r['data_scientist'])}</td>"
+        f"<td>{int(r['lead_principal'])}</td>"
+        "</tr>"
+        for i, (_, r) in enumerate(sectors.iterrows(), start=1)
+    )
+    unclassified = sectors.loc[sectors["sector"] == companies.NOT_CLASSIFIED, "ads"].sum()
+    sectors_table = (
+        "<p class='source'>Sector de la empresa que publica, para las mismas "
+        + _fmt(int(sectors["ads"].sum()))
+        + " ofertas senior, lead o principal; "
+        + _fmt(int(unclassified))
+        + " son de empresas sin clasificar. En <b>"
+        + companies.RECRUITER
+        + "</b> el sector es el de la consultora de selección, no el del cliente final. "
+        "Se clasifica con una lista de recruiters, la industria de la empresa en Wikidata y "
+        "palabras clave del nombre; se corrige a mano en <code>reference/companies.csv</code>."
+        "</p><div class='tablewrap top10'><table><thead><tr><th>#</th><th>Sector</th>"
+        "<th>Empresas</th><th>Ofertas senior+</th><th>De data scientist</th>"
+        "<th>Lead o principal</th></tr></thead><tbody>" + sector_rows + "</tbody></table></div>"
     )
 
     def pct(value: object) -> str:
@@ -809,7 +849,8 @@ def jooble_section(
         f"{ads['updated'].max():%d-%m-%Y}. Los cruces ganarán fiabilidad con cada "
         "<code>invoke collect.daily</code>: mira siempre su n.",
     ]
-    return blocks, findings, {"empresas": companies_table, "ofertas": table}
+    tables = {"sectores": sectors_table, "empresas": companies_table, "ofertas": table}
+    return blocks, findings, tables
 
 
 def taxonomy_legend() -> str:
@@ -1060,11 +1101,17 @@ def build_history_dashboard(
     return _write(page, path)
 
 
-def build_jooble_dashboard(ads: pd.DataFrame, path: Path, today: date | None = None) -> Path:
+def build_jooble_dashboard(
+    ads: pd.DataFrame,
+    path: Path,
+    today: date | None = None,
+    company_table: pd.DataFrame | None = None,
+) -> Path:
     """Write the dashboard of the saved Jooble ads.
 
     Args:
         ads: Saved Jooble snapshots (``storage.load_snapshots``); may be empty.
+        company_table: Companies and sectors (``companies.load``); optional.
         path: Destination ``.html`` file.
         today: Build date shown in the page (default: today).
 
@@ -1075,7 +1122,7 @@ def build_jooble_dashboard(ads: pd.DataFrame, path: Path, today: date | None = N
     page = _Page()
     blocks: list[tuple[str, list[go.Figure]]] = []
     if not ads.empty:
-        blocks, findings, tables = jooble_section(ads)
+        blocks, findings, tables = jooble_section(ads, company_table)
     anchors = [(f"b{i}", title) for i, (title, _) in enumerate(blocks)]
     _open_page(
         page,
@@ -1085,6 +1132,7 @@ def build_jooble_dashboard(ads: pd.DataFrame, path: Path, today: date | None = N
         f"<a href='{HISTORY_NAME}.html'>el dashboard histórico</a>.",
         [
             *anchors,
+            ("sectores", "Sectores"),
             ("empresas", "Empresas"),
             ("ofertas", "Ofertas senior+"),
             ("leyenda", "Cómo se clasifica"),
@@ -1106,6 +1154,10 @@ def build_jooble_dashboard(ads: pd.DataFrame, path: Path, today: date | None = N
         page.add(f"<h2 id='{anchor}'>{title}</h2>")
         pairs = [(1, 2)] if len(figs) == 3 and title.startswith("Perfil") else []
         page.charts(figs, pairs=pairs)
+    page.add(
+        "<h2 id='sectores'>Sectores con más ofertas senior, lead y principal</h2>"
+        + tables["sectores"]
+    )
     page.add(
         "<h2 id='empresas'>Empresas con más ofertas senior, lead y principal</h2>"
         + tables["empresas"]
@@ -1148,7 +1200,9 @@ def build_jooble(folder: Path | None = None) -> Path:
     """
     folder = folder or DASHBOARDS_DIR
     ads = load_snapshots(source_dir("jooble") / "ads")
-    return build_jooble_dashboard(ads, folder / f"{JOOBLE_NAME}.html")
+    return build_jooble_dashboard(
+        ads, folder / f"{JOOBLE_NAME}.html", company_table=companies.load()
+    )
 
 
 def build_all(folder: Path | None = None) -> list[Path]:

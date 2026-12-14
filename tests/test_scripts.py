@@ -60,3 +60,18 @@ def test_daily_missing_key(monkeypatch: pytest.MonkeyPatch, no_side_effects: lis
     with pytest.raises(SystemExit, match="JOOBLE_API_KEY"):
         scripts.main(["daily"])
     assert no_side_effects == []
+
+
+def test_daily_updates_companies(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, no_side_effects: list[str]
+) -> None:
+    from job_vacancies.sources import jooble
+
+    calls: list[bool] = []
+    monkeypatch.setattr(jooble, "collect_daily", lambda **kwargs: tmp_path / "snapshot.parquet")
+    monkeypatch.setattr(
+        scripts, "_companies", lambda force, build=True: calls.append(force or build)
+    )
+    scripts.main(["daily"])
+    assert calls == [False]
+    assert no_side_effects == ["jooble"]

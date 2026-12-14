@@ -4,7 +4,7 @@
 
 [tool.poetry]
 name = "job-vacancies"
-version = "0.2.3"
+version = "0.3.0"
 description = "Collection and analysis of job vacancies in Madrid, current and historical"
 authors = ["Juan Quintana"]
 readme = "README.md"
@@ -29,6 +29,7 @@ matplotlib = "*"
 seaborn = "*"
 invoke = "^2.2.0"
 plotly = "^7.2.0"
+rapidfuzz = "^3"
 
 [tool.poetry.group.dev.dependencies]
 mypy = "^1.10.1"

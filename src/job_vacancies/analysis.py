@@ -328,13 +328,16 @@ def company_ranking(ads: pd.DataFrame) -> pd.DataFrame:
     """Ads per company, most first, with how many are data scientist and lead or principal.
 
     Args:
-        ads: Enriched ads (``company``, ``role``, ``seniority`` and ``updated`` columns).
+        ads: Enriched ads (``company``, ``role``, ``seniority`` and ``updated`` columns, and
+            ``sector`` if known).
 
     Returns:
-        One row per company: ``company``, ``ads``, ``data_scientist``, ``lead_principal`` and
-        ``last`` (latest publication date), sorted by ads and then by name.
+        One row per company: ``company``, ``ads``, ``data_scientist``, ``lead_principal``,
+        ``last`` (latest publication date) and ``sector`` (if the ads have it), sorted by ads
+        and then by name.
     """
     known = ads.dropna(subset=["company"])
+    extra = {"sector": ("sector", "first")} if "sector" in known.columns else {}
     table = (
         known.assign(
             data_scientist=known["role"] == "data scientist",
@@ -346,9 +349,40 @@ def company_ranking(ads: pd.DataFrame) -> pd.DataFrame:
             data_scientist=("data_scientist", "sum"),
             lead_principal=("lead_principal", "sum"),
             last=("updated", "max"),
+            **extra,
         )
         .reset_index()
     )
     table["key"] = table["company"].str.lower()
     table = table.sort_values(by=["ads", "key"], ascending=[False, True])
     return table.drop(columns="key").reset_index(drop=True)
+
+
+def sector_ranking(ads: pd.DataFrame, last: str | None = None) -> pd.DataFrame:
+    """Ads and companies per sector, most ads first.
+
+    Args:
+        ads: Enriched ads with ``sector``, ``company``, ``role`` and ``seniority``.
+        last: A sector to put at the end whatever its size (e.g. the unclassified one).
+
+    Returns:
+        One row per sector: ``sector``, ``companies``, ``ads``, ``data_scientist`` and
+        ``lead_principal``.
+    """
+    table = (
+        ads.assign(
+            data_scientist=ads["role"] == "data scientist",
+            lead_principal=ads["seniority"].isin(["lead", "principal"]),
+        )
+        .groupby("sector")
+        .agg(
+            companies=("company", "nunique"),
+            ads=("sector", "size"),
+            data_scientist=("data_scientist", "sum"),
+            lead_principal=("lead_principal", "sum"),
+        )
+        .reset_index()
+    )
+    table["is_last"] = table["sector"] == last
+    table = table.sort_values(by=["is_last", "ads", "sector"], ascending=[True, False, True])
+    return table.drop(columns="is_last").reset_index(drop=True)

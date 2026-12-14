@@ -8,6 +8,8 @@ Examples:
                                         # then the historical dashboard
     job-vacancies history --force       # download them all anyway
     job-vacancies daily                 # new Jooble ads since the last run, then their dashboard
+    job-vacancies companies             # unify the company names and classify the new ones
+    job-vacancies companies --force     # classify them all again (except the manual rows)
     job-vacancies dashboards --which jooble
     job-vacancies indeed                # one source, always downloaded (also eurostat, ine)
 """
@@ -44,6 +46,13 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     daily.add_argument(
         "--force", action="store_true", help="Run even if the last run was moments ago."
+    )
+
+    companies = commands.add_parser(
+        "companies", help="Unify the company names of the saved ads and classify their sector."
+    )
+    companies.add_argument(
+        "--force", action="store_true", help="Classify every company again, except manual rows."
     )
 
     dashboards = commands.add_parser("dashboards", help="Build the HTML dashboards.")
@@ -86,7 +95,30 @@ def _daily(args: argparse.Namespace) -> None:
         # Missing API key: a clear message instead of a traceback
         raise SystemExit(str(error)) from None
     dashboard = DASHBOARDS_DIR / f"{dashboards.JOOBLE_NAME}.html"
+    if path is not None:
+        _companies(force=False, build=False)
     if path is not None or not dashboard.is_file():
+        dashboards.build_jooble()
+
+
+def _companies(force: bool, build: bool = True) -> None:
+    """Add the companies of the saved ads to companies.csv and classify the new ones."""
+    from job_vacancies import companies
+    from job_vacancies.config import source_dir
+    from job_vacancies.storage import load_snapshots
+    from job_vacancies.visualization import dashboards
+
+    ads = load_snapshots(source_dir("jooble") / "ads")
+    if ads.empty:
+        logger.warning("No Jooble ads saved yet: run invoke collect.daily first")
+        return
+    try:
+        companies.update(ads["company"], force=force)
+    except OSError as error:
+        # The sector is a bonus: a problem with the CSV must not lose the day's download
+        logger.warning("Companies not updated (%s): the dashboard keeps the old sectors", error)
+        return
+    if build:
         dashboards.build_jooble()
 
 
@@ -114,6 +146,8 @@ def main(argv: list[str] | None = None) -> None:
         _history(args.force)
     elif args.command == "daily":
         _daily(args)
+    elif args.command == "companies":
+        _companies(args.force)
     elif args.command == "dashboards":
         from job_vacancies.visualization import dashboards
 

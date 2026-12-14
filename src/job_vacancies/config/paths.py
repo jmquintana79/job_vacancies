@@ -23,6 +23,9 @@ INTERIM_DIR: Path = DATA_DIR / "interim"
 # Final tables ready for analysis and dashboards
 PROCESSED_DIR: Path = DATA_DIR / "processed"
 
+# Small reference tables kept in the repository and editable by hand (e.g. companies.csv)
+REFERENCE_DIR: Path = ROOT_DIR / "reference"
+
 # Generated HTML dashboards
 DASHBOARDS_DIR: Path = ROOT_DIR / "dashboards"
 
