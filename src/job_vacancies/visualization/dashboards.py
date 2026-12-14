@@ -693,12 +693,6 @@ def jooble_section(ads: pd.DataFrame) -> tuple[list[tuple[str, list[go.Figure]]]
     )
 
     # Extra crosses for a Lead / Principal search
-    stats, used = analysis.salary_stats(ads, "seniority")
-    seniority_salary = _salary_ranges(
-        stats,
-        _counter("Seniority vs salario", used, total, "con salario y nivel en el título"),
-        SENIORITY_NAMES,
-    )
     stats, used = analysis.salary_stats(ads, "role")
     role_salary = _salary_ranges(
         stats,
@@ -745,10 +739,7 @@ def jooble_section(ads: pd.DataFrame) -> tuple[list[tuple[str, list[go.Figure]]]
     blocks = [
         ("Perfil de las ofertas", [role_fig, mode_fig, top_fig]),
         ("Cruces principales", [role_skills, seniority_skills, skill_salary, mode_salary]),
-        (
-            "Más cruces: nivel, salario y experiencia",
-            [seniority_salary, role_salary, seniority_experience],
-        ),
+        ("Más cruces: salario y experiencia", [role_salary, seniority_experience]),
         ("Empresas y fechas", [company_fig, month_fig]),
     ]
 
