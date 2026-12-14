@@ -1,0 +1,8 @@
+# https://docs.pyinvoke.org/en/latest/index.html
+
+run:
+  echo: true
+project:
+  name: Job Vacancies
+  package: job_vacancies
+  repository: job_vacancies

@@ -1,0 +1,71 @@
+# CLAUDE.md
+
+Guía para Claude Code en este repositorio. Lee `README.md` y `TODO.md` antes de empezar una tarea.
+
+`TODO.md` lista las tareas pendientes. Mantenlo al día sin que el usuario lo pida: cuando una tarea
+quede terminada, elimínala de `TODO.md` en el mismo commit.
+
+## Proyecto
+
+Recopilación de vacantes de empleo en Madrid, actuales e históricas, para análisis propios.
+
+- Paquete: `src/job_vacancies/` · tareas: `tasks/` (invoke) · tests: `tests/` (pytest).
+- Python `~3.11`, Poetry 1.8, entorno virtual en `.venv` (`source .venv/bin/activate`).
+- Una fuente por módulo en `src/job_vacancies/sources/`, con funciones `parse` (sin red, testable),
+  `download` y `update` o `collect_daily` (guardan en `data/raw/<fuente>/`).
+- Los datos se guardan en parquet. Los snapshots diarios van en `date=YYYY-MM-DD/` (ver
+  `storage.py`).
+- Las claves de API y contraseñas van en `.credentials` en la raíz (sintaxis `.env`, no se
+  versiona; plantilla en `.credentials.example`), leídas con `job_vacancies.settings`. Nunca las
+  imprimas ni las escribas en código.
+- Jooble permite 100 peticiones al día por clave: una ejecución no pasa de 50
+  (`jooble.MAX_DAILY_REQUESTS`). Cuenta las llamadas al probar con datos reales.
+- El usuario lanza a mano (no lo programes) `invoke collect.history` (Indeed, Eurostat, INE; de
+  vez en cuando) e `invoke collect.daily` (Jooble; incremental, hasta a diario). Cada una genera
+  su propio dashboard (`historico_vacantes.html` y `ofertas_jooble.html`). Las comprobaciones de
+  frescura y cuota están en `freshness.py`, `history.py` y `sources/jooble.py`: no las quites.
+- No se versiona `data/` (salvo los `.gitkeep`) ni `dashboards/ofertas_jooble.html` (el repo es
+  público y no están confirmadas las condiciones de Jooble para republicar sus ofertas). El
+  dashboard histórico sí: se generan
+  con `invoke dashboards.build` desde los datos guardados, y los cálculos van en `analysis.py`.
+
+## Trabajo con el usuario
+
+- El usuario escribe en español: responde en español.
+- En tareas largas, muestra antes un plan breve y espera su aprobación.
+- Cuando el usuario diga "solo responde" o similar, responde sin editar archivos.
+- Commit, push y tags solo cuando el usuario lo pida.
+
+## Idioma
+
+- **Español:** README y cualquier Markdown, y todo texto de los dashboards HTML.
+- **Inglés:** el código Python: nombres, comentarios, docstrings y cabeceras.
+
+## Convenciones de código
+
+- Type hints en todo (mypy `strict`), docstrings estilo Google y comentarios que expliquen el
+  *porqué*.
+- Las rutas salen de `job_vacancies.config` (nunca escritas a mano).
+
+## Comandos
+
+```bash
+invoke dev.all          # formato, lint, mypy y pytest: antes de cada commit
+invoke collect.history  # histórico + su dashboard
+invoke collect.daily    # Jooble + su dashboard
+invoke dashboards.build # regenera los dashboards sin descargar
+```
+
+Los tests no deben necesitar red (simula las respuestas). Las pruebas con descargas reales llevan
+`@pytest.mark.slow` y solo se lanzan con `invoke dev.test --slow`.
+
+## Versiones
+
+1. Sube la versión en `pyproject.toml` y `src/job_vacancies/__init__.py`.
+2. Añade una fila a **Versiones** en el README.
+3. `invoke dev.all`, commit con un mensaje Conventional Commits y tag anotado `vX.Y.Z`.
+
+## Detalles
+
+- La shell es bash 3.2: mantén los comandos simples.
+- Poetry 1.8.3 necesita `pkginfo>=1.12,<2` en su propio entorno para leer paquetes recientes.

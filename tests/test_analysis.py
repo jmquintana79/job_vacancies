@@ -1,0 +1,61 @@
+import pandas as pd
+import pytest
+
+from job_vacancies import analysis
+
+
+def _quarterly(
+    group: str, values: dict[str, list[float]], start: str = "2022-01-01"
+) -> pd.DataFrame:
+    rows = []
+    for name, series in values.items():
+        for i, value in enumerate(series):
+            ts = pd.Timestamp(start) + pd.DateOffset(months=3 * i)
+            rows.append(
+                {"date": ts, "year": ts.year, "quarter": ts.quarter, group: name, "value": value}
+            )
+    return pd.DataFrame(rows)
+
+
+def test_indeed_annual_and_profile() -> None:
+    dates = pd.date_range("2024-01-01", "2025-06-30", freq="D")
+    # Twice as many ads in March as in any other month
+    nsa = [200.0 if d.month == 3 else 100.0 for d in dates]
+    df = pd.DataFrame(
+        {"date": dates, "variable": "new postings", "index_sa": 100.0, "index_nsa": nsa}
+    )
+    annual = analysis.indeed_annual(df, "new postings")
+    assert annual["partial"].tolist() == [False, True]
+    profile = analysis.indeed_month_profile(df)
+    assert profile["year"].unique().tolist() == [2024]  # 2025 is incomplete
+    march = profile.loc[profile["month"] == 3, "vs_year"].iloc[0]
+    assert march == pytest.approx((200 / (1300 / 12) - 1) * 100)
+
+
+def test_quarter_profile_and_annual_mean() -> None:
+    # Q3 always 50 % above the other quarters; 2024 incomplete
+    df = _quarterly("sector", {"J": [100, 100, 150, 100, 100, 100, 150, 100, 100]})
+    profile = analysis.quarter_profile(df, "sector", "value")
+    assert profile.set_index("quarter")["vs_year"].round(1).to_dict() == {
+        1: -11.1,
+        2: -11.1,
+        3: 33.3,
+        4: -11.1,
+    }
+    annual = analysis.annual_mean(df, "sector", "value")
+    assert annual["year"].tolist() == [2022, 2023]
+    assert annual["yoy"].iloc[1] == 0
+
+
+def test_last_year_growth() -> None:
+    df = _quarterly("region", {"A": [10] * 4 + [15] * 4, "B": [10] * 4 + [5] * 4})
+    growth = analysis.last_year_growth(df, "region", "value")
+    assert growth["region"].tolist() == ["B", "A"]
+    assert growth["growth"].tolist() == [-50.0, 50.0]
+    assert growth.attrs["period"][1] == pd.Timestamp("2023-10-01")
+
+
+def test_region_share() -> None:
+    df = _quarterly("region", {analysis.INE_MADRID: [20] * 4, analysis.INE_TOTAL: [100] * 4})
+    share = analysis.region_share(df.rename(columns={"value": "vacancies"}))
+    assert share["share"].tolist() == [20.0]

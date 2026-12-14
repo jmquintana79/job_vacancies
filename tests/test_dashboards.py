@@ -1,0 +1,99 @@
+from datetime import date
+from pathlib import Path
+
+import pandas as pd
+
+from job_vacancies import analysis
+from job_vacancies.visualization import dashboards
+
+
+def _indeed() -> pd.DataFrame:
+    dates = pd.date_range("2023-01-01", "2025-03-31", freq="D")
+    frames = [
+        pd.DataFrame(
+            {
+                "date": dates,
+                "country": "ES",
+                "variable": variable,
+                "index_sa": 100.0 + dates.month,
+                "index_nsa": 100.0 + dates.month,
+            }
+        )
+        for variable in ("total postings", "new postings")
+    ]
+    return pd.concat(frames, ignore_index=True)
+
+
+def _quarters(n: int = 12) -> pd.DatetimeIndex:
+    return pd.date_range("2022-01-01", periods=n, freq="QS")
+
+
+def _eurostat() -> pd.DataFrame:
+    rows = []
+    for code in ["B-S", *analysis.NACE_SECTIONS]:
+        for indicator in ("JOBVAC", "JVR"):
+            for i, ts in enumerate(_quarters()):
+                rows.append(
+                    {
+                        "indic_em": indicator,
+                        "s_adj": "NSA",
+                        "sizeclas": "TOTAL",
+                        "nace_r2": code,
+                        "date": ts,
+                        "value": 100.0 + i + ts.quarter,
+                    }
+                )
+    return pd.DataFrame(rows)
+
+
+def _ine(label: str, names: list[str]) -> pd.DataFrame:
+    rows = [
+        {
+            "date": ts,
+            "year": ts.year,
+            "quarter": ts.quarter,
+            label: name,
+            "vacancies": 1000.0 + 10 * i + 50 * ts.quarter,
+        }
+        for name in names
+        for i, ts in enumerate(_quarters())
+    ]
+    return pd.DataFrame(rows)
+
+
+def _jooble() -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "id": ["1", "2"],
+            "updated": pd.to_datetime(["2026-12-01", "2026-12-10"]),
+            "title": ["Senior Data Scientist", "Data Engineer"],
+            "company": ["ACME", None],
+            "location": ["Madrid", "Madrid"],
+            "salary": ["de 60000 a 70000 €/año", None],
+            "link": ["https://example.com/1", "https://example.com/2"],
+            "seniority": ["senior", "unspecified"],
+            "is_data_scientist": [True, False],
+            "date": pd.to_datetime(["2026-12-14", "2026-12-14"]),
+        }
+    )
+
+
+def test_build_history_dashboard(tmp_path: Path) -> None:
+    regions = _ine("region", [analysis.INE_TOTAL, analysis.INE_MADRID, "Cataluña"])
+    sectors = _ine("sector", analysis.INE_FOCUS)
+    path = dashboards.build_history_dashboard(
+        _indeed(), _eurostat(), regions, sectors, tmp_path / "h.html", today=date(2026, 12, 14)
+    )
+    page = path.read_text(encoding="utf-8")
+    assert page.startswith("<!DOCTYPE html>")
+    assert "Generado el 14-12-2026" in page
+    # plotly.js embedded once, so the page works offline
+    assert page.count("plotly.js v") <= 2
+    assert "Jooble" in page and "Senior Data Scientist" not in page
+
+
+def test_build_jooble_dashboard(tmp_path: Path) -> None:
+    page = dashboards.build_jooble_dashboard(_jooble(), tmp_path / "j.html").read_text("utf-8")
+    assert "Senior Data Scientist" in page
+    empty = dashboards.build_jooble_dashboard(pd.DataFrame(), tmp_path / "e.html")
+    assert "Todavía no hay ofertas guardadas" in empty.read_text(encoding="utf-8")

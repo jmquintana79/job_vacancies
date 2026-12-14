@@ -1,0 +1,86 @@
+# https://python-poetry.org/docs/pyproject/
+
+# PROJECT
+
+[tool.poetry]
+name = "job-vacancies"
+version = "0.1.0"
+description = "Collection and analysis of job vacancies in Madrid, current and historical"
+authors = ["Juan Quintana"]
+readme = "README.md"
+license = "MIT"
+packages = [{ include = "job_vacancies", from = "src" }]
+
+# SCRIPTS
+
+[tool.poetry.scripts]
+job-vacancies = "job_vacancies.scripts:main"
+
+# DEPENDENCIES
+
+[tool.poetry.dependencies]
+python = "~3.11"
+setuptools = ">=71.1.0"
+python-dotenv = "*"
+requests = "^2.32.0"
+pandas = "*"
+pyarrow = "*"
+matplotlib = "*"
+seaborn = "*"
+invoke = "^2.2.0"
+plotly = "^7.2.0"
+
+[tool.poetry.group.dev.dependencies]
+mypy = "^1.10.1"
+ruff = "^0.5.0"
+commitizen = "^3.27.0"
+types-requests = "*"
+pandas-stubs = "*"
+ipykernel = "^6.29.4"
+nbformat = "^5.10.4"
+
+[tool.poetry.group.tests.dependencies]
+pytest = "^9.0.0"
+
+
+# CONFIGURATIONS
+
+[tool.commitizen]
+name = "cz_conventional_commits"
+tag_format = "v$version"
+version_scheme = "pep440"
+version_provider = "poetry"
+update_changelog_on_bump = true
+
+[tool.mypy]
+pretty = true
+strict = true
+python_version = "3.11"
+check_untyped_defs = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+addopts = "--verbosity=2 -m 'not slow'"
+pythonpath = ["src"]
+markers = ["slow: real downloads from the data sources (network); run with `invoke dev.test --slow`"]
+
+[tool.ruff]
+fix = true
+indent-width = 4
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.format]
+docstring-code-format = true
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*.py" = ["D100", "D103"]
+
+# SYSTEMS
+
+[build-system]
+requires = ["poetry-core"]
+build-backend = "poetry.core.masonry.api"
