@@ -112,3 +112,4 @@ def test_jooble_dashboard_with_sectors(tmp_path: Path) -> None:
     ).read_text("utf-8")
     assert "id='sectores'" in page
     assert "<th>Sector</th>" in page
+    assert "Sector vs salario" in page

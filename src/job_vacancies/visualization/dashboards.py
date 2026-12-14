@@ -706,6 +706,18 @@ def jooble_section(
         stats,
         _counter("Rol vs salario", used, total, "con salario"),
     )
+    # Unclassified companies are not a sector: leave them out of the comparison
+    classified = ads[ads["sector"] != companies.NOT_CLASSIFIED]
+    stats, used = analysis.salary_stats(classified, "sector")
+    sector_salary = _salary_ranges(
+        stats,
+        _counter(
+            "Sector vs salario",
+            used,
+            total,
+            f"con salario y empresa clasificada; sectores con {analysis.MIN_SALARY_ADS}+ salarios",
+        ),
+    )
     exp_bands = [label for label, _ in enrichment.EXPERIENCE_BANDS]
     share, used = analysis.band_distribution(ads, "seniority", "experience_band", exp_bands)
     share = share.reindex([s for s in SENIORITY_ORDER if s in share.index])
@@ -735,7 +747,10 @@ def jooble_section(
     blocks = [
         ("Perfil de las ofertas", [role_fig, mode_fig, top_fig]),
         ("Cruces principales", [role_skills, seniority_skills, skill_salary, mode_salary]),
-        ("Más cruces: salario y experiencia", [role_salary, seniority_experience]),
+        (
+            "Más cruces: salario y experiencia",
+            [role_salary, sector_salary, seniority_experience],
+        ),
         ("Fecha de publicación", [month_fig]),
     ]
 

@@ -53,7 +53,7 @@ Se genera con `invoke collect.daily`, con todas las ofertas guardadas:
 - **Perfil**: ofertas por rol, modalidad y skills más pedidas.
 - **Cruces principales**: rol vs skills, seniority vs skills, skills vs salario y modalidad vs
   banda salarial.
-- **Más cruces**: salario por rol y experiencia pedida por nivel.
+- **Más cruces**: salario por rol y por sector de la empresa, y experiencia pedida por nivel.
 - **Fecha de publicación**: ofertas por mes.
 - **Sectores**: tabla de sectores de las empresas que publican ofertas senior, lead o principal
   (ver [Sector de las empresas](#sector-de-las-empresas)).
@@ -222,6 +222,7 @@ invoke dev.test --slow      # incluye las descargas reales
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 0.3.1 | 2026-12-14 | Dashboard de Jooble: cruce sector vs salario |
 | 0.3.0 | 2026-12-14 | Sector de las empresas: nombres unificados (`rapidfuzz`) y sector por lista de recruiters, Wikidata y palabras clave en `reference/companies.csv`; tabla de sectores y columna Sector en el dashboard de Jooble; `invoke collect.companies` |
 | 0.2.3 | 2026-12-14 | Dashboard de Jooble: tabla de empresas por ofertas senior, lead o principal (10 visibles y el resto con scroll) en lugar de la gráfica |
 | 0.2.2 | 2026-12-14 | Dashboard de Jooble: la gráfica de empresas muestra todas las que tienen 2 o más ofertas senior, lead o principal, en lugar del top 15 |
