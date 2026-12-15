@@ -797,11 +797,12 @@ def jooble_section(
             + "</tbody></table>"
         )
 
-    # One table per level, all the ads in view; each can be folded
+    # One table per level, ten ads in view and the rest scrolling; each can be folded
     ads_tables = (
         f"<p class='source'>Las {_fmt(len(ds))} ofertas de {ds_roles}, de la más reciente a la "
         "más antigua dentro de cada nivel. «Desconocido»: ni el título ni el extracto dicen el "
-        "nivel. Pulsa en un nivel para plegarlo.</p>"
+        "nivel. Se ven las 10 primeras de cada nivel; desliza para ver el resto. Pulsa en un "
+        "nivel para plegarlo.</p>"
     )
     for level in SENIORITY_ORDER:
         level_ads = ds[ds["seniority"] == level]
@@ -809,7 +810,7 @@ def jooble_section(
             ads_tables += (
                 f"<details class='level' open><summary>{SENIORITY_NAMES[level]} "
                 f"<span>{_fmt(len(level_ads))} ofertas</span></summary>"
-                f"{_level_table(level_ads)}</details>"
+                f"<div class='tablewrap fit10'>{_level_table(level_ads)}</div></details>"
             )
 
     ranking = analysis.company_ranking(ds, SENIORITY_ORDER)
@@ -958,6 +959,7 @@ th { color: #666666; font-weight: 600; position: sticky; top: 0; background: #ff
 .top10 th, .top10 td { white-space: nowrap; }
 .top10 td { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
 .day { white-space: nowrap; }
+.level .tablewrap { border: 0; border-top: 1px solid #e7e7e7; border-radius: 0 0 8px 8px; }
 .level { border: 1px solid rgba(11,11,11,0.10); border-radius: 8px; margin: 12px 0;
          background: #fff; }
 .level summary { cursor: pointer; padding: 10px 12px; font-weight: 600; font-size: 16px; }
@@ -969,6 +971,26 @@ th { color: #666666; font-weight: 600; position: sticky; top: 0; background: #ff
 .ads td { overflow-wrap: anywhere; }
 @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
 """
+
+
+# The ads wrap to several lines, so the height of ten rows is measured rather than fixed. Without
+# JavaScript the tables keep the height of .tablewrap.
+FIT_TEN_ROWS = """<script>
+function fitTenRows() {
+  document.querySelectorAll('.fit10').forEach(function (wrap) {
+    var rows = wrap.querySelectorAll('tbody tr');
+    if (!wrap.offsetParent) return;  // folded: measured when it opens
+    if (rows.length <= 10) { wrap.style.maxHeight = 'none'; return; }
+    var top = wrap.querySelector('table').getBoundingClientRect().top;
+    wrap.style.maxHeight = Math.ceil(rows[9].getBoundingClientRect().bottom - top) + 1 + 'px';
+  });
+}
+fitTenRows();
+window.addEventListener('resize', fitTenRows);
+document.querySelectorAll('details.level').forEach(function (level) {
+  level.addEventListener('toggle', fitTenRows);
+});
+</script>"""
 
 
 class _Page:
@@ -1205,6 +1227,7 @@ def build_jooble_dashboard(
     )
     page.add("<h2 id='ofertas'>Ofertas de ciencia de datos e IA por nivel</h2>" + tables["ofertas"])
     page.add(f"<h2 id='leyenda'>Cómo se clasifican las ofertas</h2>{taxonomy_legend()}")
+    page.add(FIT_TEN_ROWS)
     return _write(page, path)
 
 

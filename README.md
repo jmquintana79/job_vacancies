@@ -61,7 +61,7 @@ Se genera con `invoke collect.daily`, con todas las ofertas guardadas:
   [Sector de las empresas](#sector-de-las-empresas)).
 - **Ofertas por nivel**: todas las ofertas de ciencia de datos e IA, una tabla plegable por nivel
   (principal, lead, senior, medio, junior y desconocido), con enlace, rol, modalidad, skills y
-  salario.
+  salario. Se ven las 10 más recientes de cada nivel y el resto con scroll.
 - **Leyenda** con la taxonomía usada para clasificar las ofertas.
 
 Cada gráfico indica cuántas ofertas usa (`n = X de N`): hoy muchos cruces tienen poco dato
@@ -224,6 +224,7 @@ invoke dev.test --slow      # incluye las descargas reales
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 0.4.1 | 2026-12-15 | Dashboard de Jooble: las tablas de ofertas por nivel muestran las 10 más recientes y el resto con scroll |
 | 0.4.0 | 2026-12-15 | Dashboard de Jooble: sectores y empresas con las ofertas de ciencia de datos e IA de cualquier nivel, desglosadas por nivel, y todas las ofertas en una tabla por nivel; el nivel se busca también en el extracto y se añade «medio» |
 | 0.3.1 | 2026-12-14 | Dashboard de Jooble: cruce sector vs salario |
 | 0.3.0 | 2026-12-14 | Sector de las empresas: nombres unificados (`rapidfuzz`) y sector por lista de recruiters, Wikidata y palabras clave en `reference/companies.csv`; tabla de sectores y columna Sector en el dashboard de Jooble; `invoke collect.companies` |
