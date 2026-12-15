@@ -58,10 +58,15 @@ Se genera con `invoke collect.daily`, con todas las ofertas guardadas:
 - **Sectores** y **Empresas**: tablas ordenadas por número de ofertas de ciencia de datos e IA
   (roles data scientist y ML/AI engineer) de cualquier nivel, desglosadas por nivel, incluido
   «Desconocido». Se ven las 10 primeras filas y el resto con scroll (ver
-  [Sector de las empresas](#sector-de-las-empresas)).
+  [Sector de las empresas](#sector-de-las-empresas)). Encima de la tabla de sectores, una gráfica
+  de barras con las ofertas de cada uno (sin las de empresas sin clasificar).
 - **Ofertas por nivel**: todas las ofertas de ciencia de datos e IA, una tabla plegable por nivel
-  (principal, lead, senior, medio, junior y desconocido), con enlace, rol, modalidad, skills y
-  salario. Se ven las 10 más recientes de cada nivel y el resto con scroll.
+  (principal, lead, senior, medio, junior y desconocido), con enlace, empresa, sector, rol,
+  skills y salario. Se ven las 10 más recientes de cada nivel y el resto con scroll.
+- **Filtros**: el ▾ de cada cabecera de esas tablas abre la lista de valores de la columna, con
+  casillas y buscador. Los filtros de varias columnas se combinan, afectan solo a su tabla (no a
+  las gráficas) y se pierden al recargar la página. Una oferta con varias skills aparece si tiene
+  alguna de las marcadas; el salario se filtra por banda.
 - **Leyenda** con la taxonomía usada para clasificar las ofertas.
 
 Cada gráfico indica cuántas ofertas usa (`n = X de N`): hoy muchos cruces tienen poco dato
@@ -236,7 +241,7 @@ src/job_vacancies/
     analysis.py      agregaciones: series anuales, estacionalidad, crecimiento, cruces
     freshness.py     ¿puede haber datos nuevos? (estado por fuente)
     history.py       actualización del histórico con las comprobaciones
-    visualization/   dashboards HTML (Plotly)
+    visualization/   dashboards HTML (Plotly) y filtros de las tablas (JavaScript propio)
     settings.py      claves leídas de .credentials
     storage.py       parquet y snapshots diarios
     scripts.py       CLI job-vacancies
@@ -263,6 +268,7 @@ invoke dev.test --slow      # incluye las descargas reales
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 0.6.0 | 2026-12-15 | Dashboard de Jooble: filtros en las cabeceras de las tablas (casillas, buscador y combinación entre columnas), columna Sector en lugar de Modalidad en las ofertas por nivel y gráfica de ofertas por sector |
 | 0.5.0 | 2026-12-15 | Skills en `reference/skills.csv` y sectores por palabra clave en `reference/sector_keywords.csv`, ampliables con `invoke skills.add / list / suggest` e `invoke sectors.add / list / suggest`; familia de skills «Dominio» y skill «Ciberseguridad» |
 | 0.4.1 | 2026-12-15 | Dashboard de Jooble: las tablas de ofertas por nivel muestran las 10 más recientes y el resto con scroll |
 | 0.4.0 | 2026-12-15 | Dashboard de Jooble: sectores y empresas con las ofertas de ciencia de datos e IA de cualquier nivel, desglosadas por nivel, y todas las ofertas en una tabla por nivel; el nivel se busca también en el extracto y se añade «medio» |

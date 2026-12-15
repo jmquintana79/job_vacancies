@@ -17,6 +17,7 @@ from plotly.subplots import make_subplots
 from job_vacancies import analysis, companies, enrichment, skills
 from job_vacancies.config import DASHBOARDS_DIR, source_dir
 from job_vacancies.storage import load_snapshots
+from job_vacancies.visualization import table_filters
 
 logger = logging.getLogger(__name__)
 
@@ -512,6 +513,44 @@ def _bar_counts(counts: pd.Series, title: str, height: int = 320) -> go.Figure:
     return fig
 
 
+def _sector_bars(sectors: pd.DataFrame, total: int) -> go.Figure:
+    """Vertical bars of the ads of each sector, largest first.
+
+    The unclassified companies are only counted in the title: they are nearly half of the ads
+    and their bar would flatten the rest.
+
+    Args:
+        sectors: ``analysis.sector_ranking``.
+        total: Ads before leaving out those without a company name.
+    """
+    known = sectors[sectors["sector"] != companies.NOT_CLASSIFIED]
+    used = int(known["ads"].sum())
+    unclassified = int(sectors["ads"].sum()) - used
+    fig = go.Figure(
+        go.Bar(
+            x=known["sector"],
+            y=known["ads"],
+            marker={"color": BLUE},
+            text=known["ads"],
+            textposition="outside",
+            cliponaxis=False,
+            customdata=(known["ads"] / max(used, 1) * 100).round(0),
+            hovertemplate="%{x}: %{y} ofertas (%{customdata:.0f} %)<extra></extra>",
+        )
+    )
+    title = _counter(
+        "Ofertas por sector de la empresa",
+        used,
+        total,
+        f"con sector conocido (faltan {_fmt(unclassified)} de empresas sin clasificar y "
+        f"{_fmt(total - used - unclassified)} que no dicen la empresa)",
+    )
+    _layout(fig, title, 420)
+    fig.update_layout(margin={"t": 70, "b": 130})
+    fig.update_xaxes(tickangle=-40)
+    return fig
+
+
 def _share_heatmap(
     share: pd.DataFrame, per_group: pd.Series, title: str, labels: dict[str, str] | None = None
 ) -> go.Figure:
@@ -611,7 +650,7 @@ def _band_bars(
 
 def jooble_section(
     ads: pd.DataFrame, company_table: pd.DataFrame | None = None
-) -> tuple[list[tuple[str, list[go.Figure]]], list[str], dict[str, str]]:
+) -> tuple[list[tuple[str, list[go.Figure]]], list[str], dict[str, str], go.Figure]:
     """Charts by block, findings and table of the saved Jooble ads.
 
     Args:
@@ -620,9 +659,9 @@ def jooble_section(
             names and add their sector; without it every sector is unclassified.
 
     Returns:
-        Blocks of (heading, charts), the key findings and the HTML tables by anchor:
-        ``sectores``, ``empresas`` (companies ranked by data science ads) and
-        ``ofertas`` (data science ads, one table per level).
+        Blocks of (heading, charts), the key findings, the HTML tables by anchor (``sectores``,
+        ``empresas``: companies ranked by data science ads, and ``ofertas``: data science ads,
+        one table per level) and the chart of the sectors table.
     """
     ads = enrichment.enrich(ads)
     if company_table is None:
@@ -773,6 +812,13 @@ def jooble_section(
         parsed = "" if pd.isna(row["salary_annual"]) else f" ({row['salary_band']})"
         return html.escape(str(row["salary"])) + parsed
 
+    def _salary_filter(row: pd.Series) -> str:
+        """Filter by band: nearly every published salary is different."""
+        if pd.isna(row["salary"]):
+            return ""
+        unparsed = pd.isna(row["salary_annual"])
+        return html.escape("sin banda" if unparsed else str(row["salary_band"]))
+
     def _day(value: object) -> str:
         return "" if pd.isna(value) else pd.Timestamp(str(value)).strftime("%Y-%m-%d")
 
@@ -783,16 +829,17 @@ def jooble_section(
             f"<td><a href='{html.escape(str(r['link']))}' target='_blank' rel='noopener'>"
             f"{html.escape(str(r['title']))}</a></td>"
             f"<td>{'' if pd.isna(r['company']) else html.escape(str(r['company']))}</td>"
+            f"<td>{'' if pd.isna(r['company']) else html.escape(str(r['sector']))}</td>"
             f"<td>{html.escape(str(r['role']))}</td>"
-            f"<td>{html.escape(str(r['work_mode']))}</td>"
-            f"<td>{html.escape(', '.join(r['skills']))}</td>"
-            f"<td>{_salary_cell(r)}</td>"
+            f"<td data-v='{html.escape('|'.join(r['skills']))}'>"
+            f"{html.escape(', '.join(r['skills']))}</td>"
+            f"<td data-v='{_salary_filter(r)}'>{_salary_cell(r)}</td>"
             "</tr>"
             for _, r in level_ads.iterrows()
         )
         return (
             "<table class='ads'><thead><tr><th>Fecha</th><th>Puesto</th><th>Empresa</th>"
-            "<th>Rol</th><th>Modalidad</th><th>Skills</th><th>Salario</th></tr></thead><tbody>"
+            "<th>Sector</th><th>Rol</th><th>Skills</th><th>Salario</th></tr></thead><tbody>"
             + rows
             + "</tbody></table>"
         )
@@ -802,7 +849,8 @@ def jooble_section(
         f"<p class='source'>Las {_fmt(len(ds))} ofertas de {ds_roles}, de la más reciente a la "
         "más antigua dentro de cada nivel. «Desconocido»: ni el título ni el extracto dicen el "
         "nivel. Se ven las 10 primeras de cada nivel; desliza para ver el resto. Pulsa en un "
-        "nivel para plegarlo.</p>"
+        "nivel para plegarlo y en ▾ para filtrar por una columna (el salario, por banda). Cada "
+        "filtro afecta solo a su tabla.</p>"
     )
     for level in SENIORITY_ORDER:
         level_ads = ds[ds["seniority"] == level]
@@ -828,7 +876,7 @@ def jooble_section(
     companies_table = (
         f"<p class='source'>{_fmt(len(ranking))} empresas con {_fmt(int(ranking['ads'].sum()))} "
         f"ofertas de {ds_roles}, de cualquier nivel (de {_fmt(len(ds))}; el resto no dice la "
-        "empresa). Se ven las 10 primeras; desliza para ver el resto.</p>"
+        "empresa). Se ven las 10 primeras; desliza para ver el resto y pulsa en ▾ para filtrar.</p>"
         "<div class='tablewrap top10'><table><thead><tr><th>#</th><th>Empresa</th>"
         f"<th>Sector</th><th>Ofertas</th>{level_heads}<th>Última</th></tr></thead><tbody>"
         + company_rows
@@ -879,7 +927,7 @@ def jooble_section(
         "<code>invoke collect.daily</code>: mira siempre su n.",
     ]
     tables = {"sectores": sectors_table, "empresas": companies_table, "ofertas": ads_tables}
-    return blocks, findings, tables
+    return blocks, findings, tables, _sector_bars(sectors, len(ds))
 
 
 def taxonomy_legend() -> str:
@@ -975,30 +1023,10 @@ th { color: #666666; font-weight: 600; position: sticky; top: 0; background: #ff
 /* Fixed widths so that the columns line up across the tables of each level */
 .ads { table-layout: fixed; }
 .ads th:nth-child(1) { width: 78px; } .ads th:nth-child(2) { width: 30%; }
-.ads th:nth-child(4) { width: 100px; } .ads th:nth-child(5) { width: 76px; }
+.ads th:nth-child(5) { width: 100px; }
 .ads td { overflow-wrap: anywhere; }
 @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
 """
-
-
-# The ads wrap to several lines, so the height of ten rows is measured rather than fixed. Without
-# JavaScript the tables keep the height of .tablewrap.
-FIT_TEN_ROWS = """<script>
-function fitTenRows() {
-  document.querySelectorAll('.fit10').forEach(function (wrap) {
-    var rows = wrap.querySelectorAll('tbody tr');
-    if (!wrap.offsetParent) return;  // folded: measured when it opens
-    if (rows.length <= 10) { wrap.style.maxHeight = 'none'; return; }
-    var top = wrap.querySelector('table').getBoundingClientRect().top;
-    wrap.style.maxHeight = Math.ceil(rows[9].getBoundingClientRect().bottom - top) + 1 + 'px';
-  });
-}
-fitTenRows();
-window.addEventListener('resize', fitTenRows);
-document.querySelectorAll('details.level').forEach(function (level) {
-  level.addEventListener('toggle', fitTenRows);
-});
-</script>"""
 
 
 class _Page:
@@ -1193,7 +1221,7 @@ def build_jooble_dashboard(
     page = _Page()
     blocks: list[tuple[str, list[go.Figure]]] = []
     if not ads.empty:
-        blocks, findings, tables = jooble_section(ads, company_table)
+        blocks, findings, tables, sector_fig = jooble_section(ads, company_table)
     anchors = [(f"b{i}", title) for i, (title, _) in enumerate(blocks)]
     _open_page(
         page,
@@ -1227,6 +1255,7 @@ def build_jooble_dashboard(
         page.charts(figs, pairs=pairs)
     page.add(
         "<h2 id='sectores'>Sectores con más ofertas de ciencia de datos e IA</h2>"
+        + page.chart(sector_fig)
         + tables["sectores"]
     )
     page.add(
@@ -1235,7 +1264,7 @@ def build_jooble_dashboard(
     )
     page.add("<h2 id='ofertas'>Ofertas de ciencia de datos e IA por nivel</h2>" + tables["ofertas"])
     page.add(f"<h2 id='leyenda'>Cómo se clasifican las ofertas</h2>{taxonomy_legend()}")
-    page.add(FIT_TEN_ROWS)
+    page.add(f"<style>{table_filters.CSS}</style>{table_filters.SCRIPT}")
     return _write(page, path)
 
 

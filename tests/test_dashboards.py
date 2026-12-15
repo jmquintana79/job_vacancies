@@ -114,6 +114,9 @@ def test_jooble_dashboard_with_sectors(tmp_path: Path) -> None:
     assert "id='sectores'" in page
     assert "<th>Sector</th>" in page
     assert "Sector vs salario" in page
+    assert "Ofertas por sector de la empresa" in page
+    heads = re.findall(r"<table class='ads'><thead><tr>(.+?)</tr>", page)
+    assert heads and all("<th>Sector</th>" in h and "Modalidad" not in h for h in heads)
 
 
 def test_jooble_dashboard_lists_every_level(tmp_path: Path) -> None:
@@ -122,3 +125,15 @@ def test_jooble_dashboard_lists_every_level(tmp_path: Path) -> None:
     page = dashboards.build_jooble_dashboard(ads, tmp_path / "j.html").read_text("utf-8")
     levels = re.findall(r"<summary>(.+?) <span>(\d+) ofertas", page)
     assert levels == [("Lead / Head / Manager", "4"), ("Senior", "3"), ("Desconocido", "1")]
+
+
+def test_jooble_tables_have_filter_values(tmp_path: Path) -> None:
+    ads = _jooble()
+    ads.loc[0, ["snippet", "salary"]] = ["Python y SQL", "45000 €/año"]
+    ads.loc[3, "salary"] = "según valía"
+    page = dashboards.build_jooble_dashboard(ads, tmp_path / "j.html").read_text("utf-8")
+    # Each skill is a value of its own; the salary is filtered by band
+    assert "<td data-v='python|sql'>python, sql</td>" in page
+    assert "<td data-v='40-50k'>" in page
+    assert "<td data-v='sin banda'>según valía</td>" in page
+    assert "Seleccionar todo" in page
