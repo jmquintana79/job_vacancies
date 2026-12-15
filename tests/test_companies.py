@@ -38,6 +38,9 @@ def test_normalize_company(name: str, key: str) -> None:
         ("software industry", "Tecnología y software"),
         ("staffing agency", RECRUITER),
         ("Iberdrola Energía", "Energía y utilities"),
+        ("aerospace industry", "Defensa y aeroespacial"),
+        ("Airbus Defence and Space", "Defensa y aeroespacial"),
+        ("automotive industry", "Industria y automoción"),
         ("Acme", None),
     ],
 )

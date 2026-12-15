@@ -326,8 +326,9 @@ def band_distribution(
     return share, len(data)
 
 
-# Data science and AI jobs: the ones the rankings and the lists of ads are about
-DATA_SCIENCE_ROLES = ("data scientist", "ML/AI engineer")
+# Data science, AI and data analysis jobs: the ones that the rankings and the lists of ads are
+# about (choice of the user)
+DATA_SCIENCE_ROLES = ("data scientist", "ML/AI engineer", "data analyst")
 
 
 def _count_levels(ads: pd.DataFrame, column: str, levels: Sequence[str]) -> pd.DataFrame:

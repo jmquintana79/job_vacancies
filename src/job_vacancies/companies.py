@@ -67,7 +67,8 @@ class SectorRule:
 
 
 # Order matters: the first rule that matches wins (insurance before banking, recruiters
-# before consulting, consulting before technology, industry before energy).
+# before consulting, consulting before technology, defence before industry, industry before
+# energy).
 SECTOR_RULES: tuple[SectorRule, ...] = (
     SectorRule(
         RECRUITER,
@@ -85,10 +86,13 @@ SECTOR_RULES: tuple[SectorRule, ...] = (
         r"pharma|farma|health|salud|hospital(?!ity)|medic|biotec|biolog|clinic|laborator|diagnost",
     ),
     SectorRule(
+        "Defensa y aeroespacial",
+        r"aerospace|aeroespac|aircraft construction|aviation|spaceflight|space industry"
+        r"|arms industry|defen[cs]",
+    ),
+    SectorRule(
         "Industria y automoción",
-        r"automo|vehicle|vehicul|manufactur|aerospace|aeroespac|aircraft construction"
-        r"|aviation|spaceflight|space industry|arms industry|defen[cs]|chemical|quimic|steel"
-        r"|acero|machinery|maquinaria|navigation|industrial|\bindustrias?\b|air conditioning"
+        r"automo|vehicle|vehicul|manufactur|chemical|quimic|steel|acero|machinery|maquinaria|navigation|industrial|\bindustrias?\b|air conditioning"
         r"|hvac",
     ),
     SectorRule(

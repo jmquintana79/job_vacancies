@@ -55,12 +55,12 @@ Se genera con `invoke collect.daily`, con todas las ofertas guardadas:
   banda salarial.
 - **Más cruces**: salario por rol y por sector de la empresa, y experiencia pedida por nivel.
 - **Fecha de publicación**: ofertas por mes.
-- **Sectores** y **Empresas**: tablas ordenadas por número de ofertas de ciencia de datos e IA
-  (roles data scientist y ML/AI engineer) de cualquier nivel, desglosadas por nivel, incluido
+- **Sectores** y **Empresas**: tablas ordenadas por número de ofertas de ciencia de datos, IA
+  y análisis (roles data scientist, ML/AI engineer y data analyst) de cualquier nivel, desglosadas por nivel, incluido
   «Desconocido». Se ven las 10 primeras filas y el resto con scroll (ver
   [Sector de las empresas](#sector-de-las-empresas)). Encima de la tabla de sectores, una gráfica
   de barras con las ofertas de cada uno (sin las de empresas sin clasificar).
-- **Ofertas por nivel**: todas las ofertas de ciencia de datos e IA, una tabla plegable por nivel
+- **Ofertas por nivel**: todas las ofertas de esos roles, una tabla plegable por nivel
   (principal, lead, senior, medio, junior y desconocido), con enlace, empresa, sector, rol,
   skills y salario. Se ven las 10 más recientes de cada nivel y el resto con scroll.
 - **Filtros**: el ▾ de cada cabecera de esas tablas abre la lista de valores de la columna, con
@@ -167,10 +167,10 @@ empresa y sectores, no ofertas.
    esas filas no se vuelven a tocar.
 
 Sectores: Recruiter / ETT, Seguros, Banca y finanzas, Salud y farma, Energía y utilities,
-Telecomunicaciones, Consultoría y servicios IT, Tecnología y software, Retail y consumo, Industria
-y automoción, Transporte y logística, Medios y entretenimiento, Sector público y educación,
-Inmobiliaria y construcción, Turismo y hostelería, Otros (Wikidata da una industria que no encaja)
-y sin clasificar. Las reglas están en [`companies.py`](src/job_vacancies/companies.py).
+Telecomunicaciones, Consultoría y servicios IT, Tecnología y software, Retail y consumo, Defensa
+y aeroespacial, Industria y automoción, Transporte y logística, Medios y entretenimiento, Sector
+público y educación, Inmobiliaria y construcción, Turismo y hostelería, Otros (Wikidata da una
+industria que no encaja) y sin clasificar. Las reglas están en [`companies.py`](src/job_vacancies/companies.py).
 
 `invoke collect.daily` clasifica solo las empresas nuevas al terminar la descarga (no gasta cuota
 de Jooble). Wikidata limita a los clientes rápidos, así que hay una pausa de un segundo por
@@ -268,6 +268,7 @@ invoke dev.test --slow      # incluye las descargas reales
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 0.7.0 | 2026-12-15 | Dashboard de Jooble: los data analyst cuentan en sectores, empresas y ofertas por nivel, y ese rol deja fuera a analistas programadores, funcionales, de sistemas y de reporting financiero; sector «Defensa y aeroespacial» |
 | 0.6.0 | 2026-12-15 | Dashboard de Jooble: filtros en las cabeceras de las tablas (casillas, buscador y combinación entre columnas), columna Sector en lugar de Modalidad en las ofertas por nivel y gráfica de ofertas por sector |
 | 0.5.0 | 2026-12-15 | Skills en `reference/skills.csv` y sectores por palabra clave en `reference/sector_keywords.csv`, ampliables con `invoke skills.add / list / suggest` e `invoke sectors.add / list / suggest`; familia de skills «Dominio» y skill «Ciberseguridad» |
 | 0.4.1 | 2026-12-15 | Dashboard de Jooble: las tablas de ofertas por nivel muestran las 10 más recientes y el resto con scroll |

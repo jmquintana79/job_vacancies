@@ -129,3 +129,25 @@ def test_enrich_salary_columns() -> None:
 def test_seniority_falls_back_to_snippet(title: str, snippet: str, level: str) -> None:
     ads = pd.DataFrame({"title": [title], "snippet": [snippet], "salary": [None]})
     assert e.enrich(ads)["seniority"].iloc[0] == level
+
+
+@pytest.mark.parametrize(
+    ("title", "role"),
+    [
+        ("Analista de Datos", "data analyst"),
+        ("Data & Application Analyst - Madrid", "data analyst"),
+        ("Analista Sénior de Datos y Sistemas", "data analyst"),
+        ("Strategic Insights Analyst", "data analyst"),
+        ("Analista Programador/a Java", "otros"),
+        ("Analista-Programador Bases de datos Oracle", "otros"),
+        ("Analista Funcional de Aplicaciones", "otros"),
+        ("Analistas de sistemas, nivel superior", "otros"),
+        ("Finance Systems Analyst", "otros"),
+        ("Financial Reporting Analyst B-LINK", "otros"),
+        ("Consolidation and Reporting Senior Analyst", "otros"),
+        ("Data Analyst - Regulatory Reporting", "data analyst"),
+    ],
+)
+def test_data_analyst_leaves_out_other_analysts(title: str, role: str) -> None:
+    ads = pd.DataFrame({"title": [title], "snippet": [""], "salary": [None]})
+    assert e.enrich(ads)["role"].iloc[0] == role

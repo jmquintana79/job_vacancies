@@ -797,7 +797,7 @@ def jooble_section(
     # Rankings and lists: every data science / AI ad, whatever its level, since most titles
     # do not state one
     ds = ads[ads["role"].isin(analysis.DATA_SCIENCE_ROLES)].sort_values("updated", ascending=False)
-    ds_roles = " y ".join(analysis.DATA_SCIENCE_ROLES)
+    ds_roles = ", ".join(analysis.DATA_SCIENCE_ROLES[:-1]) + f" y {analysis.DATA_SCIENCE_ROLES[-1]}"
     # Only the first synonym ("Lead"), so that the nine columns fit in one line
     level_heads = "".join(
         f"<th>{SENIORITY_NAMES[level].split(' / ')[0]}</th>" for level in SENIORITY_ORDER
@@ -915,7 +915,7 @@ def jooble_section(
 
     findings = [
         f"{_fmt(total)} ofertas de datos guardadas, {summary['data_scientist']} de data "
-        f"scientist. De ciencia de datos e IA ({ds_roles}) hay {_fmt(len(ds))}, y "
+        f"scientist. De ciencia de datos, IA y análisis ({ds_roles}) hay {_fmt(len(ds))}, y "
         f"{_fmt(int((ds['seniority'] == enrichment.NOT_STATED).sum()))} no dicen el nivel.",
         f"Información disponible: skills en el {pct(summary['with_skills'])}, modalidad en el "
         f"{pct(summary['with_mode'])} y salario anual en el {pct(summary['with_salary'])} de "
@@ -1254,15 +1254,18 @@ def build_jooble_dashboard(
         pairs = [(1, 2)] if len(figs) == 3 and title.startswith("Perfil") else []
         page.charts(figs, pairs=pairs)
     page.add(
-        "<h2 id='sectores'>Sectores con más ofertas de ciencia de datos e IA</h2>"
+        "<h2 id='sectores'>Sectores con más ofertas de ciencia de datos, IA y análisis</h2>"
         + page.chart(sector_fig)
         + tables["sectores"]
     )
     page.add(
-        "<h2 id='empresas'>Empresas con más ofertas de ciencia de datos e IA</h2>"
+        "<h2 id='empresas'>Empresas con más ofertas de ciencia de datos, IA y análisis</h2>"
         + tables["empresas"]
     )
-    page.add("<h2 id='ofertas'>Ofertas de ciencia de datos e IA por nivel</h2>" + tables["ofertas"])
+    page.add(
+        "<h2 id='ofertas'>Ofertas de ciencia de datos, IA y análisis por nivel</h2>"
+        + tables["ofertas"]
+    )
     page.add(f"<h2 id='leyenda'>Cómo se clasifican las ofertas</h2>{taxonomy_legend()}")
     page.add(f"<style>{table_filters.CSS}</style>{table_filters.SCRIPT}")
     return _write(page, path)
