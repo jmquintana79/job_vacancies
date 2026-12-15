@@ -224,6 +224,9 @@ MIN_SALARY_ADS = 3
 # Below this number of salaries a median still moves a lot with each new ad: shown, but marked
 LOW_SAMPLE_ADS = 10
 
+# Salary columns of an ad: both ends of the published range and its midpoint
+SALARY_MEASURES: tuple[str, ...] = ("salary_min", "salary_annual", "salary_max")
+
 
 def jooble_summary(ads: pd.DataFrame) -> dict[str, object]:
     """Headline figures of the saved and enriched Jooble ads (``enrichment.enrich``).
@@ -279,16 +282,17 @@ def skills_by_group(
     return share, per_group.reindex(share.index), len(data)
 
 
-def salary_spans(
+def salary_distribution(
     ads: pd.DataFrame,
     column: str,
     groups: list[str] | None = None,
     min_ads: int = MIN_SALARY_ADS,
-) -> tuple[pd.DataFrame, int]:
-    """Typical minimum, midpoint and maximum of the published salaries of each group.
+    sort_by: str = "salary_annual",
+) -> tuple[pd.DataFrame, pd.DataFrame, int]:
+    """Spread of the minimum, midpoint and maximum of the published salaries of each group.
 
-    The midpoint of a wide range says little on its own, so each end gets its own median. An ad
-    with a single amount counts as a range with both ends equal.
+    The three are kept apart, each with one value per ad, instead of pooled: pooling would
+    triple the sample on paper. An ad with a single amount counts the same in the three.
 
     Args:
         ads: Enriched ads.
@@ -296,29 +300,40 @@ def salary_spans(
             an ad counts once for each value.
         groups: Groups to show, all of them, also those without any salary; ``None`` for those
             with at least ``min_ads`` salaries.
-        min_ads: Groups with fewer salaries only get the median of the midpoints.
+        min_ads: Groups with fewer salaries get no statistics, only their ads.
+        sort_by: Measure whose median sorts the groups.
 
     Returns:
-        Table with ``group``, ``n``, ``low``, ``median`` and ``high`` (medians of the minimums,
-        midpoints and maximums) sorted by median, with the groups without salaries first, and
-        the number of ads used.
+        - Groups: ``group`` and ``n`` (ads with a salary), from the highest median to the
+          lowest, with the groups without salaries last.
+        - Statistics: one row per group and ``measure`` (see ``SALARY_MEASURES``) with ``low``,
+          ``q1``, ``median``, ``q3`` and ``high`` (the real extremes).
+        - Number of ads used.
     """
     data = ads[ads["salary_annual"].notna()].explode(column)
     data = data[data[column].notna() if groups is None else data[column].isin(groups)]
     grouped = data.groupby(column)
-    stats = pd.DataFrame(
+    order = pd.DataFrame({"n": grouped.size(), "median": grouped[sort_by].median()})
+    order = order[order["n"] >= min_ads] if groups is None else order.reindex(groups)
+    order["n"] = order["n"].fillna(0).astype(int)
+    order = order.sort_values("median", ascending=False, na_position="last")
+    rows = [
         {
-            "n": grouped.size(),
-            "low": grouped["salary_min"].median(),
-            "median": grouped["salary_annual"].median(),
-            "high": grouped["salary_max"].median(),
+            "group": group,
+            "measure": measure,
+            "low": values.min(),
+            "q1": values.quantile(0.25),
+            "median": values.median(),
+            "q3": values.quantile(0.75),
+            "high": values.max(),
         }
-    )
-    stats = stats[stats["n"] >= min_ads] if groups is None else stats.reindex(groups)
-    stats["n"] = stats["n"].fillna(0).astype(int)
-    stats.loc[stats["n"] < min_ads, ["low", "high"]] = float("nan")
-    stats = stats.sort_values("median", na_position="first")
-    return stats.rename_axis("group").reset_index(), data.index.nunique()
+        for group in order.index[order["n"] >= min_ads]
+        for measure in SALARY_MEASURES
+        for values in [data.loc[data[column] == group, measure]]
+    ]
+    stats = pd.DataFrame(rows, columns=["group", "measure", "low", "q1", "median", "q3", "high"])
+    table = order.rename_axis("group").reset_index()[["group", "n"]]
+    return table, stats, data.index.nunique()
 
 
 def band_distribution(

@@ -76,6 +76,11 @@ def test_daily_updates_companies(
     scripts.main(["daily"])
     assert calls == [False]
     assert no_side_effects == ["jooble"]
+    # Nothing new: the dashboard is rebuilt anyway, without touching the companies
+    monkeypatch.setattr(jooble, "collect_daily", lambda **kwargs: None)
+    scripts.main(["daily"])
+    assert calls == [False]
+    assert no_side_effects == ["jooble", "jooble"]
 
 
 def test_skills_commands(
@@ -94,6 +99,10 @@ def test_skills_commands(
     scripts.main(["skills", "add", "Ciberseguridad", "--family", "Dominio", "--synonyms", "cyber"])
     assert "Found in 1 of 1 ads" in capsys.readouterr().out
     assert no_side_effects == ["jooble"]
+    # Already there: rebuilt anyway, in case the file was edited by hand
+    scripts.main(["skills", "add", "Ciberseguridad", "--family", "Dominio"])
+    assert "already exists" in capsys.readouterr().out
+    assert no_side_effects == ["jooble", "jooble"]
     scripts.main(["skills", "list"])
     lines = capsys.readouterr().out.splitlines()
     assert [line.split()[0] for line in lines] == ["SKILL", "Ciberseguridad", "python"]
@@ -116,5 +125,8 @@ def test_sectors_commands(
     assert "Ebury" in capsys.readouterr().out
     scripts.main(["sectors", "add", "ebury", "--sector", "Banca y finanzas"])
     assert no_side_effects == ["jooble"]
+    monkeypatch.setattr(companies, "apply_user_keywords", lambda: [])
+    scripts.main(["sectors", "add", "ebury", "--sector", "Banca y finanzas"])
+    assert no_side_effects == ["jooble", "jooble"]
     scripts.main(["sectors", "list"])
     assert "ebury" in capsys.readouterr().out

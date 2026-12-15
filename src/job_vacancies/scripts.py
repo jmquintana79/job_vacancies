@@ -112,7 +112,11 @@ def _history(force: bool) -> None:
 
 
 def _daily(args: argparse.Namespace) -> None:
-    """Download the new Jooble ads and rebuild their dashboard when something was saved."""
+    """Download the new Jooble ads and rebuild their dashboard.
+
+    It is rebuilt even without new ads (none published, run skipped or quota used up), so that
+    it always shows the current dictionaries and rules.
+    """
     from job_vacancies.sources import jooble
     from job_vacancies.visualization import dashboards
 
@@ -127,11 +131,9 @@ def _daily(args: argparse.Namespace) -> None:
     except RuntimeError as error:
         # Missing API key: a clear message instead of a traceback
         raise SystemExit(str(error)) from None
-    dashboard = DASHBOARDS_DIR / f"{dashboards.JOOBLE_NAME}.html"
     if path is not None:
         _companies(force=False, build=False)
-    if path is not None or not dashboard.is_file():
-        dashboards.build_jooble()
+    dashboards.build_jooble()
 
 
 def _companies(force: bool, build: bool = True) -> None:
@@ -150,7 +152,6 @@ def _companies(force: bool, build: bool = True) -> None:
     except OSError as error:
         # The sector is a bonus: a problem with the CSV must not lose the day's download
         logger.warning("Companies not updated (%s): the dashboard keeps the old sectors", error)
-        return
     if build:
         dashboards.build_jooble()
 
@@ -188,6 +189,9 @@ def _skills(args: argparse.Namespace) -> None:
         synonyms = ", ".join(skill.synonyms) or "none"
         if not changed:
             print(f"{skill.name} ({skill.family}) already exists. Synonyms: {synonyms}")
+            # The file may have been edited by hand
+            if not ads.empty:
+                dashboards.build_jooble()
             return
         print(f"Saved {skill.name} ({skill.family}). Synonyms: {synonyms}")
         if not ads.empty:
@@ -237,7 +241,7 @@ def _sectors(args: argparse.Namespace) -> None:
         print(f"{len(changed)} companies changed sector")
         for name in changed:
             print(f"  - {name}")
-        if changed and not _saved_ads().empty:
+        if not _saved_ads().empty:
             dashboards.build_jooble()
         return
     table = companies.load()

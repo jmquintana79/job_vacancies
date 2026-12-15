@@ -56,11 +56,13 @@ Se genera con `invoke collect.daily`, con todas las ofertas guardadas:
 - **Más cruces**: salario por rol y por sector de la empresa. Salen todos los roles y sectores con
   ofertas, y sin salarios la fila queda vacía.
 
-  En todas las gráficas de salario, la línea va de la mediana de los salarios mínimos a la de los
-  máximos, y el punto es la mediana de los puntos medios (una oferta con un solo importe cuenta
-  igual en las tres). Con menos de 10 salarios la fila sale en gris y con el punto hueco («muestra
-  baja»); con menos de 3 solo se ve el punto, y en la de skills no aparece. No se usan los salarios
-  por día u hora ni en otra moneda.
+  En las gráficas de salario por rol y por skill, cada grupo tiene tres barras: los mínimos, los
+  puntos medios y los máximos de sus ofertas (una oferta con un solo importe cuenta igual en las
+  tres). La de sectores solo tiene la de los máximos. La caja va del P25 al P75, la marca es la
+  mediana, los bigotes llegan a los extremos reales y cada punto es una oferta. Con menos de 10
+  salarios el grupo sale en gris y con los puntos huecos («muestra baja»); con menos de 3 solo se
+  ven los puntos, y en la de skills no aparece. No se usan los salarios por día u hora ni en otra
+  moneda.
 - **Fecha de publicación**: ofertas por mes.
 - **Sectores** y **Empresas**: tablas ordenadas por número de ofertas de ciencia de datos, IA
   y análisis (roles data scientist, ML/AI engineer y data analyst) de cualquier nivel, desglosadas por nivel, incluido
@@ -240,6 +242,9 @@ Ninguna de las dos recogidas se cae por un fallo de red o de cuota: avisan por t
   agotada o clave rechazada) o si falla la red, y guarda lo descargado hasta entonces. Una
   ejecución a menos de 60 minutos de la anterior se salta.
 
+`collect.daily`, `collect.companies`, `skills.add` y `sectors.add` regeneran siempre el dashboard de
+Jooble al terminar, aunque no haya nada nuevo. No abren el navegador: recarga la página para verlo.
+
 ## Configuración
 
 Las claves van en `.credentials`, en la raíz (sintaxis `.env`, no se versiona):
@@ -293,6 +298,7 @@ invoke dev.test --slow      # incluye las descargas reales
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 0.8.1 | 2026-12-15 | Gráficas de salario con cajas y un punto por oferta: mínimos, puntos medios y máximos por rol y skill, y máximos por sector; las tareas que cambian datos o diccionarios regeneran siempre el dashboard de Jooble |
 | 0.8.0 | 2026-12-15 | `collect.daily` busca también ofertas remotas del resto de España (hasta 10 peticiones más), que salen en las tablas de ofertas con la columna «Ubicación»; gráficas de salario con mínimo, punto medio y máximo, todos los roles y sectores y marca de muestra baja; se quita «Experiencia pedida por nivel» |
 | 0.7.0 | 2026-12-15 | Dashboard de Jooble: los data analyst cuentan en sectores, empresas y ofertas por nivel, y ese rol deja fuera a analistas programadores, funcionales, de sistemas y de reporting financiero; sector «Defensa y aeroespacial» |
 | 0.6.0 | 2026-12-15 | Dashboard de Jooble: filtros en las cabeceras de las tablas (casillas, buscador y combinación entre columnas), columna Sector en lugar de Modalidad en las ofertas por nivel y gráfica de ofertas por sector |

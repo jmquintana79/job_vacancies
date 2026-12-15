@@ -32,7 +32,6 @@ ORANGE = "#f47230"
 RED = "#ec4647"
 GRAY = "#c2c2c2"
 GRAY_LIGHT = "#e7e7e7"
-GRAY_DARK = "#8c8c8c"
 INK = "#191919"
 INK_2 = "#666666"
 
@@ -583,68 +582,141 @@ def _share_heatmap(
     return fig
 
 
-def _salary_spans(stats: pd.DataFrame, title: str) -> go.Figure:
-    """Line from the typical minimum to the typical maximum salary, with a dot at the midpoint.
+# Vertical offsets of the dots of a box, cycled, so that equal salaries do not hide each other
+JITTER = (0.0, -0.2, 0.2, -0.1, 0.1, -0.28, 0.28)
 
-    One row per group: without the line when there are very few salaries, and empty when there
-    are none. The groups with a low sample are gray and hollow, and say so in the legend.
+# Name, color and low sample color of each salary measure, from light to dark
+SALARY_STYLE: dict[str, tuple[str, str, str]] = {
+    "salary_min": ("Mínimo", "#6aabf1", "#b5b5b5"),
+    "salary_annual": ("Punto medio", "#257de0", "#959595"),
+    "salary_max": ("Máximo", "#0f4a96", "#757575"),
+}
+
+
+def _salary_boxes(
+    ads: pd.DataFrame,
+    column: str,
+    groups: list[str] | None = None,
+    measures: tuple[str, ...] = analysis.SALARY_MEASURES,
+) -> tuple[go.Figure, int]:
+    """Spread of the salaries of each group: a box per measure and a dot per ad.
+
+    The box goes from P25 to P75 and the whiskers to the real extremes. The dots show what a box
+    hides with so few ads, such as two separate clusters. Groups with a low sample are gray with
+    hollow dots, those with very few ads only have the dots, and those with none are empty.
+
+    Args:
+        ads: Enriched ads.
+        column: Column to group by.
+        groups: Groups to show (see ``analysis.salary_distribution``).
+        measures: Salary columns to draw, from top to bottom.
+
+    Returns:
+        The figure, still without its title, and the number of ads used, which goes in it.
     """
-    names = [f"{g} (n={n})" for g, n in zip(stats["group"], stats["n"], strict=True)]
-    rows = stats.assign(name=names)
-    low_sample = rows["n"] < analysis.LOW_SAMPLE_ADS
-    limit = analysis.LOW_SAMPLE_ADS
+    # Sorted by what is drawn when there is a single measure
+    sort_by = measures[0] if len(measures) == 1 else "salary_annual"
+    table, stats, used = analysis.salary_distribution(ads, column, groups, sort_by=sort_by)
+    data = ads[ads["salary_annual"].notna()].explode(column)
+    # Vertical positions: one slot per measure and a gap of one slot between groups
+    step = len(measures) + 1 if len(measures) > 1 else 1
     fig = go.Figure()
-    for mask, legend, dot, line, symbol in (
-        (~low_sample, f"{limit} salarios o más", BLUE, BLUE_LIGHT, "circle"),
-        (low_sample, f"Muestra baja (menos de {limit})", GRAY_DARK, GRAY, "circle-open"),
-    ):
-        part = rows[mask & rows["median"].notna()]
-        details = [
-            "muy pocos salarios: solo el punto medio"
-            if pd.isna(r["low"])
-            else f"Mínimo: {_fmt(r['low'])} €<br>Máximo: {_fmt(r['high'])} €"
-            for _, r in part.iterrows()
-        ]
+    for row, (group, n) in enumerate(zip(table["group"], table["n"], strict=True)):
+        low_sample = n < analysis.LOW_SAMPLE_ADS
+        group_ads = data[data[column] == group]
+        for slot, measure in enumerate(measures):
+            name, normal, muted = SALARY_STYLE[measure]
+            color = muted if low_sample else normal
+            y = row * step + slot
+            box = stats[(stats["group"] == group) & (stats["measure"] == measure)]
+            for _, b in box.iterrows():
+                fig.add_trace(
+                    go.Box(
+                        y=[y], q1=[b["q1"]], median=[b["median"]], q3=[b["q3"]],
+                        lowerfence=[b["low"]], upperfence=[b["high"]],
+                        orientation="h", width=0.72, showlegend=False, hoverinfo="skip",
+                        line={"color": color, "width": 1.5},
+                        fillcolor=_rgba(color, 0.22),
+                    )
+                )  # fmt: skip
+                fig.add_trace(
+                    go.Scatter(
+                        x=[b["median"]], y=[y], mode="markers", showlegend=False,
+                        marker={"symbol": "line-ns", "size": 15,
+                                "line": {"width": 4, "color": color}},
+                        hovertemplate=(
+                            f"<b>{html.escape(group)} · {name}</b> (n={n})<br>"
+                            f"Mediana: {_fmt(b['median'])} €<br>"
+                            f"P25-P75: {_fmt(b['q1'])} - {_fmt(b['q3'])} €<br>"
+                            f"Extremos: {_fmt(b['low'])} - {_fmt(b['high'])} €<extra></extra>"
+                        ),
+                    )
+                )  # fmt: skip
+            # Fixed spread, not random, so that the chart does not change between builds
+            points = group_ads.sort_values(measure)
+            offsets = [JITTER[i % len(JITTER)] for i in range(len(points))]
+            fig.add_trace(
+                go.Scatter(
+                    x=points[measure],
+                    y=[y + offset for offset in offsets],
+                    mode="markers",
+                    showlegend=False,
+                    marker={
+                        "size": 6,
+                        "color": color,
+                        "opacity": 0.75,
+                        "symbol": "circle-open" if low_sample else "circle",
+                    },
+                    customdata=[_ad_hover(ad) for _, ad in points.iterrows()],
+                    hovertemplate=f"%{{customdata}}<br>{name}: %{{x:,.0f}} €<extra></extra>",
+                )
+            )
+    # Legend entries of their own: the traces above change color with the sample
+    keys = [(SALARY_STYLE[m][0], SALARY_STYLE[m][1], "circle") for m in measures]
+    keys.append((f"Muestra baja (menos de {analysis.LOW_SAMPLE_ADS})", "#959595", "circle-open"))
+    for label, color, symbol in keys:
         fig.add_trace(
             go.Scatter(
-                x=part["median"],
-                y=part["name"],
+                x=[None],
+                y=[None],
                 mode="markers",
-                name=legend,
-                showlegend=True,
-                marker={
-                    "color": dot,
-                    "size": 10,
-                    "symbol": symbol,
-                    "line": {"width": 2, "color": dot},
-                },
-                error_x={
-                    "type": "data",
-                    "symmetric": False,
-                    "array": part["high"] - part["median"],
-                    "arrayminus": part["median"] - part["low"],
-                    "color": line,
-                    "thickness": 6,
-                    "width": 0,
-                },
-                customdata=details,
-                hovertemplate=("%{y}<br>Punto medio: %{x:,.0f} €<br>%{customdata}<extra></extra>"),
+                name=label,
+                marker={"color": color, "size": 10, "symbol": symbol},
             )
         )
-    _layout(fig, title, max(280, 32 * len(stats) + 170))
+    rows = len(table) * step
+    _layout(fig, "", max(280, (19 if len(measures) > 1 else 32) * rows + 170))
     fig.update_layout(
-        margin={"t": 70},
-        legend={"orientation": "h", "y": 1, "yanchor": "bottom", "x": 1, "xanchor": "right"},
-    )
-    # Explicit rows, so that the groups without salaries keep theirs
-    fig.update_yaxes(
-        type="category", categoryorder="array", categoryarray=names,
-        range=[-0.5, len(names) - 0.5], dtick=1,
+        margin={"t": 90},
+        legend={
+            "orientation": "h", "y": 1, "yanchor": "bottom", "x": 1, "xanchor": "right",
+            "itemclick": False, "itemdoubleclick": False,
+        },
     )  # fmt: skip
+    middle = (len(measures) - 1) / 2
+    fig.update_yaxes(
+        tickvals=[row * step + middle for row in range(len(table))],
+        ticktext=[f"{g} (n={n})" for g, n in zip(table["group"], table["n"], strict=True)],
+        range=[rows - (1 if len(measures) > 1 else 0.5), -1 if len(measures) > 1 else -0.5],
+        zeroline=False,
+        showgrid=len(measures) == 1,
+    )
     fig.update_xaxes(
         title_text="Salario bruto anual (€)", showgrid=True, gridcolor=GRAY_LIGHT, tickformat=",.0f"
     )
-    return fig
+    return fig, used
+
+
+def _rgba(color: str, alpha: float) -> str:
+    """Translucent version of a ``#rrggbb`` color."""
+    red, green, blue = (int(color[i : i + 2], 16) for i in (1, 3, 5))
+    return f"rgba({red},{green},{blue},{alpha})"
+
+
+def _ad_hover(ad: pd.Series) -> str:
+    """Title and company of an ad for the tooltip of its dot."""
+    company = "empresa sin indicar" if pd.isna(ad["company"]) else str(ad["company"])
+    return f"{html.escape(str(ad['title'])[:70])}<br>{html.escape(company)}"
 
 
 def _band_bars(
@@ -749,15 +821,14 @@ def jooble_section(
         ),
         SENIORITY_NAMES,
     )
-    stats, used = analysis.salary_spans(ads, "skills")
-    skill_salary = _salary_spans(
-        stats,
-        _counter(
-            "Skills vs salario: mínimo, punto medio y máximo (medianas)",
+    skill_salary, used = _salary_boxes(ads, "skills")
+    skill_salary.update_layout(
+        title_text=_counter(
+            "Skills vs salario: mínimo, punto medio y máximo de cada oferta",
             used,
             total,
-            f"con salario anual y alguna skill; skills con {analysis.MIN_SALARY_ADS}+ " "salarios",
-        ),
+            f"con salario anual y alguna skill; skills con {analysis.MIN_SALARY_ADS}+ salarios",
+        )
     )
     bands = [label for label, _ in enrichment.SALARY_BANDS]
     share, used = analysis.band_distribution(ads, "work_mode", "salary_band", bands)
@@ -773,28 +844,28 @@ def jooble_section(
     )
 
     # Extra crosses for a Lead / Principal search: every group, so that the gaps are visible
-    few = f"con menos de {analysis.MIN_SALARY_ADS}, solo el punto"
-    stats, used = analysis.salary_spans(ads, "role", ROLE_ORDER)
-    role_salary = _salary_spans(
-        stats,
-        _counter(
-            "Rol vs salario: mínimo, punto medio y máximo (medianas)",
+    few = f"con menos de {analysis.MIN_SALARY_ADS}, solo los puntos"
+    role_salary, used = _salary_boxes(ads, "role", ROLE_ORDER)
+    role_salary.update_layout(
+        title_text=_counter(
+            "Rol vs salario: mínimo, punto medio y máximo de cada oferta",
             used,
             total,
             f"con salario; {few}",
-        ),
+        )
     )
     # Unclassified companies are not a sector: leave them out of the comparison
     classified = ads[ads["sector"] != companies.NOT_CLASSIFIED]
-    stats, used = analysis.salary_spans(classified, "sector", sorted(classified["sector"].unique()))
-    sector_salary = _salary_spans(
-        stats,
-        _counter(
-            "Sector vs salario: mínimo, punto medio y máximo (medianas)",
+    sector_salary, used = _salary_boxes(
+        classified, "sector", sorted(classified["sector"].unique()), ("salary_max",)
+    )
+    sector_salary.update_layout(
+        title_text=_counter(
+            "Sector vs salario: máximo de cada oferta",
             used,
             total,
             f"con salario y empresa clasificada; {few}",
-        ),
+        )
     )
     month = ads.dropna(subset=["updated"]).groupby(ads["updated"].dt.to_period("M")).size()
     month_fig = go.Figure(

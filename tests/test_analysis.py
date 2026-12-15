@@ -84,10 +84,10 @@ def test_skills_by_group() -> None:
 
 
 def test_salary_by_skill_and_bands() -> None:
-    stats, used = analysis.salary_spans(_ads(), "skills")
+    groups, stats, used = analysis.salary_distribution(_ads(), "skills")
     assert used == 6
-    assert set(stats["group"]) == {"python", "sql"}
-    assert stats["median"].tolist() == [50000.0, 50000.0]
+    assert set(groups["group"]) == {"python", "sql"}
+    assert set(stats["median"]) == {50000.0}
     share, used = analysis.band_distribution(
         _ads(), "work_mode", "salary_band", ["40-50k", "50-60k"]
     )
@@ -138,7 +138,7 @@ def test_sector_ranking() -> None:
     assert table.loc[1, ["lead", "senior", "unknown"]].tolist() == [0, 1, 2]
 
 
-def test_salary_spans() -> None:
+def test_salary_distribution() -> None:
     ads = pd.DataFrame(
         {
             "role": ["a", "a", "a", "b", "c"],
@@ -147,12 +147,13 @@ def test_salary_spans() -> None:
         }
     )
     ads["salary_annual"] = (ads["salary_min"] + ads["salary_max"]) / 2
-    stats, used = analysis.salary_spans(ads, "role", ["a", "b", "c", "d"])
+    groups, stats, used = analysis.salary_distribution(ads, "role", ["a", "b", "c", "d"])
     assert used == 4
-    assert stats["group"].tolist() == ["c", "d", "a", "b"]
-    assert stats["n"].tolist() == [0, 0, 3, 1]
-    table = stats.set_index("group")
-    assert table.loc["a", ["low", "median", "high"]].tolist() == [40e3, 40e3, 50e3]
-    assert table.loc["b", "median"] == 60e3  # one salary: only the midpoint
-    assert table.loc["b", ["low", "high"]].isna().all()
-    assert table.loc["d"].drop("n").isna().all()
+    assert groups["group"].tolist() == ["b", "a", "c", "d"]  # without salaries, last
+    assert groups["n"].tolist() == [1, 3, 0, 0]
+    # One salary is not a distribution: no statistics for "b"
+    assert stats["group"].unique().tolist() == ["a"]
+    top = stats.set_index("measure").loc["salary_max"]
+    assert top[["low", "q1", "median", "q3", "high"]].tolist() == [40e3, 45e3, 50e3, 70e3, 90e3]
+    by_max, _, _ = analysis.salary_distribution(ads, "role", ["a", "b"], sort_by="salary_max")
+    assert by_max["group"].tolist() == ["b", "a"]
