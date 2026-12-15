@@ -1,5 +1,6 @@
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from job_vacancies import __version__, scripts
@@ -75,3 +76,45 @@ def test_daily_updates_companies(
     scripts.main(["daily"])
     assert calls == [False]
     assert no_side_effects == ["jooble"]
+
+
+def test_skills_commands(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    no_side_effects: list[str],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from job_vacancies import skills
+
+    path = tmp_path / "skills.csv"
+    path.write_text("skill,synonyms,family\npython,,Lenguajes\n")
+    monkeypatch.setattr(skills, "SKILLS_FILE", path)
+    ads = pd.DataFrame({"title": ["Cyber risk"], "snippet": [""], "salary": [""], "company": ["A"]})
+    monkeypatch.setattr(scripts, "_saved_ads", lambda: ads)
+    scripts.main(["skills", "add", "Ciberseguridad", "--family", "Dominio", "--synonyms", "cyber"])
+    assert "Found in 1 of 1 ads" in capsys.readouterr().out
+    assert no_side_effects == ["jooble"]
+    scripts.main(["skills", "list"])
+    lines = capsys.readouterr().out.splitlines()
+    assert [line.split()[0] for line in lines] == ["SKILL", "Ciberseguridad", "python"]
+    with pytest.raises(SystemExit, match="Unknown family"):
+        scripts.main(["skills", "add", "dax", "--family", "X"])
+
+
+def test_sectors_commands(
+    monkeypatch: pytest.MonkeyPatch,
+    no_side_effects: list[str],
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from job_vacancies import companies
+
+    row = {**dict.fromkeys(companies.COLUMNS, ""), "company": "Ebury", "aliases": "Ebury"}
+    monkeypatch.setattr(companies, "load", lambda: pd.DataFrame([row]))
+    monkeypatch.setattr(companies, "apply_user_keywords", lambda: ["Ebury"])
+    monkeypatch.setattr(scripts, "_saved_ads", lambda: pd.DataFrame({"company": ["Ebury"]}))
+    scripts.main(["sectors", "suggest"])
+    assert "Ebury" in capsys.readouterr().out
+    scripts.main(["sectors", "add", "ebury", "--sector", "Banca y finanzas"])
+    assert no_side_effects == ["jooble"]
+    scripts.main(["sectors", "list"])
+    assert "ebury" in capsys.readouterr().out

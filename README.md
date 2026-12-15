@@ -91,22 +91,43 @@ Notas:
 
 Jooble solo da título y extracto, así que las columnas de análisis se deducen del texto con
 diccionarios de sinónimos (inglés y español, sin tildes ni mayúsculas) que unifican cada concepto
-en un valor canónico, por ejemplo "IA", "AI" e "inteligencia artificial" → `IA`. Los diccionarios
-están en [`enrichment.py`](src/job_vacancies/enrichment.py) y la leyenda del dashboard se genera a
-partir de ellos.
+en un valor canónico, por ejemplo "IA", "AI" e "inteligencia artificial" → `IA`. Las skills están
+en [`reference/skills.csv`](reference/skills.csv), que puedes ampliar (ver [Añadir
+skills](#añadir-skills)); el resto de diccionarios, en
+[`enrichment.py`](src/job_vacancies/enrichment.py). La leyenda del dashboard se genera a partir de
+ellos.
 
 | Columna | Valores | De dónde sale |
 | --- | --- | --- |
 | `role` | data scientist, ML/AI engineer, data engineer, data architect, BI, data analyst, otros | Título |
 | `seniority` | principal, lead, senior, medio, junior, sin dato | Título; si no lo dice, extracto (solo senior, medio y junior junto al nombre del puesto) |
 | `work_mode` | híbrido, remoto, presencial, sin dato | Título y extracto |
-| `skills` | Lista de unas 27 skills por familia: lenguajes, ML / IA, ingeniería de datos, cloud, BI, MLOps, idiomas | Título y extracto |
+| `skills` | Lista de skills de `reference/skills.csv`, por familia: lenguajes, ML / IA, ingeniería de datos, cloud, BI, MLOps, idiomas y dominio (el tema del trabajo, como ciberseguridad) | Título y extracto |
 | `experience_years`, `experience_band` | Años mínimos pedidos; 0-2, 3-5, 6+ años | Título y extracto |
 | `salary_annual`, `salary_band` | Bruto anual en € (punto medio del rango; el mensual ×12); <30k, 30-40k, 40-50k, 50-60k, 60-80k, >80k | Campo de salario |
 
 "Sin dato" significa que el título y el extracto no lo mencionan, no que la oferta no lo tenga:
 el extracto es un trozo de la descripción. Las columnas se calculan al analizar, no al descargar,
 así que un cambio en los diccionarios se aplica a todas las ofertas ya guardadas.
+
+### Añadir skills
+
+```bash
+invoke skills.suggest      # frases y palabras frecuentes que aún no son skill
+invoke skills.add --name "Ciberseguridad" --family Dominio --synonyms "cyber, cybersecurity"
+invoke skills.list         # todas, en orden alfabético, con su número de ofertas
+```
+
+- Se buscan **palabras completas** sin distinguir mayúsculas, tildes, espacios, guiones ni
+  puntuación: "power bi" encuentra "PowerBI" y "Power-BI". Las traducciones y otras formas de
+  escribirlo van como sinónimos, y un asterisco vale por cualquier terminación (`statistic*`).
+- `skills.add` dice en cuántas ofertas aparece y regenera el dashboard. Si la skill ya existe,
+  añade los sinónimos nuevos. Si otra skill ya encuentra ese nombre, avisa y no la añade (salvo
+  con `--force`).
+- `skills.suggest` solo cuenta repeticiones, sin LLM: la mayoría de lo que propone no son skills,
+  y los temas que salen en pocas ofertas no aparecen. Decides tú qué añadir.
+- Para borrar o corregir una skill, edita el CSV (los sinónimos van separados por ` | `) y lanza
+  `invoke dashboards.build --name jooble`.
 
 ## Sector de las empresas
 
@@ -125,7 +146,20 @@ empresa y sectores, no ofertas.
       (`wikidata_id`) para poder comprobarlo.
    3. Palabras clave del nombre ("banco", "seguros", "energía"...).
    4. Lo que no encaja queda como `sin clasificar`.
-3. **A mano**: cambia `sector` y pon `source` = `manual`; esas filas no se vuelven a tocar.
+3. **Tus palabras clave** ([`reference/sector_keywords.csv`](reference/sector_keywords.csv))
+   mandan sobre todo lo anterior. Sirven también para las empresas que lleguen después:
+
+   ```bash
+   invoke sectors.suggest     # empresas sin clasificar, por número de ofertas
+   invoke sectors.add --keyword "ebury" --sector "Banca y finanzas"
+   invoke sectors.list        # palabras clave en orden alfabético y sectores disponibles
+   ```
+
+   Se buscan como palabra completa y solo en el nombre de la empresa ("ing" no está en
+   "consulting"); si coinciden varias, gana la más larga. Si borras una del CSV, la empresa vuelve
+   a su sector automático en la siguiente recogida.
+4. **A mano**, empresa a empresa: en `companies.csv` cambia `sector` y pon `source` = `manual`;
+   esas filas no se vuelven a tocar.
 
 Sectores: Recruiter / ETT, Seguros, Banca y finanzas, Salud y farma, Energía y utilities,
 Telecomunicaciones, Consultoría y servicios IT, Tecnología y software, Retail y consumo, Industria
@@ -148,6 +182,8 @@ invoke collect.daily --full       # todas las ofertas, ignorando las ejecuciones
 invoke collect.daily --force      # aunque la última ejecución fuera hace menos de una hora
 invoke collect.companies          # clasifica las empresas nuevas (ya lo hace collect.daily)
 invoke collect.companies --force  # reclasifica todas, salvo las filas manuales
+invoke skills.add / list / suggest   # skills propias (ver Añadir skills)
+invoke sectors.add / list / suggest  # sector por palabra clave (ver Sector de las empresas)
 invoke dashboards.build           # regenera los dashboards sin descargar (--name history|jooble)
 invoke dashboards.open            # abre los dashboards en el navegador
 invoke dev.all                    # formato, lint, mypy y tests (antes de cada commit)
@@ -193,7 +229,10 @@ src/job_vacancies/
     config/          rutas del proyecto (data/, dashboards/)
     sources/         un módulo por fuente: indeed, eurostat, ine, jooble
     enrichment.py    diccionarios y columnas derivadas del texto de las ofertas
+    skills.py        diccionario de skills (reference/skills.csv) y sugerencias
     companies.py     nombres de empresa unificados y su sector
+    sector_keywords.py  palabras clave del usuario para el sector
+    text.py          normalización del texto y búsqueda de sinónimos
     analysis.py      agregaciones: series anuales, estacionalidad, crecimiento, cruces
     freshness.py     ¿puede haber datos nuevos? (estado por fuente)
     history.py       actualización del histórico con las comprobaciones
@@ -202,7 +241,7 @@ src/job_vacancies/
     storage.py       parquet y snapshots diarios
     scripts.py       CLI job-vacancies
 data/                descargas y estado (no se versiona)
-reference/           tablas de referencia editables a mano (companies.csv)
+reference/           tablas de referencia editables a mano (companies, skills, sector_keywords)
 dashboards/          dashboards HTML
 notebooks/           análisis exploratorios
 tasks/               tareas de invoke
@@ -224,6 +263,7 @@ invoke dev.test --slow      # incluye las descargas reales
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 0.5.0 | 2026-12-15 | Skills en `reference/skills.csv` y sectores por palabra clave en `reference/sector_keywords.csv`, ampliables con `invoke skills.add / list / suggest` e `invoke sectors.add / list / suggest`; familia de skills «Dominio» y skill «Ciberseguridad» |
 | 0.4.1 | 2026-12-15 | Dashboard de Jooble: las tablas de ofertas por nivel muestran las 10 más recientes y el resto con scroll |
 | 0.4.0 | 2026-12-15 | Dashboard de Jooble: sectores y empresas con las ofertas de ciencia de datos e IA de cualquier nivel, desglosadas por nivel, y todas las ofertas en una tabla por nivel; el nivel se busca también en el extracto y se añade «medio» |
 | 0.3.1 | 2026-12-14 | Dashboard de Jooble: cruce sector vs salario |

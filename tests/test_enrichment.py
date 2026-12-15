@@ -2,6 +2,7 @@ import pandas as pd
 import pytest
 
 from job_vacancies import enrichment as e
+from job_vacancies import skills as skill_dictionary
 
 
 @pytest.mark.parametrize(
@@ -49,12 +50,14 @@ def test_skills_are_unified() -> None:
     text = e.normalize_text(
         "Experiencia con IA generativa (LLMs, RAG), PySpark, Azure, PowerBI, inglés, R y SQL"
     )
-    skills = e.find_skills(text)
+    dictionary = skill_dictionary.load()
+    skills = skill_dictionary.find(text, dictionary)
     for skill in ("IA generativa / LLM", "spark", "azure", "power bi", "inglés", "r", "sql"):
         assert skill in skills
     # AI and IA are the same generic skill; "R&D" is not the R language
-    assert e.find_skills(e.normalize_text("AI team")) == e.find_skills("inteligencia artificial")
-    assert "r" not in e.find_skills(e.normalize_text("R&D department"))
+    assert skill_dictionary.find("ai team", dictionary) == ["IA"]
+    assert skill_dictionary.find("inteligencia artificial", dictionary) == ["IA"]
+    assert "r" not in skill_dictionary.find("r&d department", dictionary)
 
 
 @pytest.mark.parametrize(

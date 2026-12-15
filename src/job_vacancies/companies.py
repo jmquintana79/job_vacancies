@@ -8,8 +8,9 @@ Johnson"), so the names are reduced to a canonical one and kept in a versioned t
 2. Wikidata: the "industry" property (P452) of the company, mapped to :data:`SECTORS`.
 3. Keywords in the company name ("banco", "seguros", "energía"...).
 
-Whatever is left stays as :data:`NOT_CLASSIFIED`. Rows whose source is ``manual`` are never
-changed, so the table can be fixed by hand.
+Whatever is left stays as :data:`NOT_CLASSIFIED`. The keywords that the user adds in
+``reference/sector_keywords.csv`` (see ``sector_keywords.py``) win over all of them. Rows whose
+source is ``manual`` are never changed, so the table can be fixed by hand.
 """
 
 import logging
@@ -26,6 +27,7 @@ import pandas as pd
 import requests
 from rapidfuzz import fuzz
 
+from job_vacancies import sector_keywords
 from job_vacancies.config import REFERENCE_DIR
 from job_vacancies.enrichment import normalize_text
 
@@ -40,6 +42,7 @@ ALIAS_SEP = " | "
 NOT_CLASSIFIED = "sin clasificar"
 RECRUITER = "Recruiter / ETT"
 MANUAL = "manual"
+USER_KEYWORD = "user keyword"
 
 # Minimum rapidfuzz token_sort_ratio to treat two normalised names as the same company.
 # token_sort (not token_set) so that "digital" does not swallow "grupo digital".
@@ -136,6 +139,8 @@ SECTOR_RULES: tuple[SectorRule, ...] = (
 )
 
 SECTORS: tuple[str, ...] = (*(rule.sector for rule in SECTOR_RULES), "Otros", NOT_CLASSIFIED)
+# The sectors that a user keyword can give
+USER_SECTORS: tuple[str, ...] = SECTORS[:-1]
 
 # Recruiters and temporary work agencies (normalised names): their ads hide the client, so
 # the sector says nothing about where the job is.
@@ -441,6 +446,53 @@ def classify(
     return NOT_CLASSIFIED, "", "", ""
 
 
+def _apply_user_keywords(rows: list[dict[str, str]], today: date) -> list[str]:
+    """Give the rows the sector of the user keywords, in place.
+
+    A row whose keyword was removed goes back to its automatic sector, without asking Wikidata
+    again: its industries are kept in the row.
+
+    Returns:
+        The companies whose sector changed.
+    """
+    keywords = sector_keywords.load()
+    changed = []
+    for row in rows:
+        if row["source"] == MANUAL:
+            continue
+        match = sector_keywords.find([row["company"], *row["aliases"].split(ALIAS_SEP)], keywords)
+        if match is not None:
+            sector, source = match.sector, USER_KEYWORD
+        elif row["source"] == USER_KEYWORD:
+            labels = [label for label in row["industries"].split(ALIAS_SEP) if label]
+            wikidata = (row["wikidata_id"], labels) if row["wikidata_id"] else None
+            sector, source, *_ = classify(row["company"], row["key"], wikidata)
+        else:
+            continue
+        if (sector, source) != (row["sector"], row["source"]):
+            if sector != row["sector"]:
+                changed.append(row["company"])
+            row.update(sector=sector, source=source, updated=today.isoformat())
+    return changed
+
+
+def apply_user_keywords(path: Path = COMPANIES_FILE, today: date | None = None) -> list[str]:
+    """Update the saved table with the current user keywords, without any request.
+
+    Args:
+        path: Companies CSV.
+        today: Date written in ``updated`` (default: today).
+
+    Returns:
+        The companies whose sector changed.
+    """
+    rows = [{str(k): str(v) for k, v in row.items()} for row in load(path).to_dict("records")]
+    changed = _apply_user_keywords(rows, today or date.today())
+    if rows:
+        save(pd.DataFrame(rows, columns=COLUMNS), path)
+    return changed
+
+
 def update(
     names: Iterable[object],
     path: Path = COMPANIES_FILE,
@@ -497,7 +549,7 @@ def update(
     result = lookup(to_search) if lookup is not None and to_search else WikidataResult({}, set())
     for i in todo:
         row = rows[i]
-        if row["company"] in result.not_queried and row["source"] == "wikidata":
+        if row["company"] in result.not_queried and row["wikidata_id"]:
             continue  # a failed retry must not undo an earlier Wikidata match
         sector, source, qid, labels = classify(
             row["company"], row["key"], result.found.get(row["company"])
@@ -507,6 +559,7 @@ def update(
             updated=today.isoformat(),
         )  # fmt: skip
 
+    _apply_user_keywords(rows, today)
     table = pd.DataFrame(rows, columns=COLUMNS)
     save(table, path)
     missing = int((table["sector"] == NOT_CLASSIFIED).sum())

@@ -1,0 +1,29 @@
+skill,synonyms,family
+java,,Lenguajes
+python,pandas | scikit* | sklearn* | numpy,Lenguajes
+r,rstudio,Lenguajes
+scala,,Lenguajes
+sql,postgres* | *mysql | t-sql | pl/sql | oracle,Lenguajes
+deep learning,aprendizaje profundo | pytorch | tensorflow | keras | redes neuronales | neural network*,ML / IA
+estadística,estadístic* | statistic* | biostatistic*,ML / IA
+IA,ai | inteligencia artificial | artificial intelligence,ML / IA
+IA generativa / LLM,IA generativa | genai | generative ai | llm* | gpt* | langchain | rag | openai | prompt*,ML / IA
+machine learning,ml | aprendizaje automático,ML / IA
+NLP,pln | natural language | lenguaje natural,ML / IA
+visión por computador,computer vision | visión por* | visión artificial | visión computacional,ML / IA
+airflow,,Ingeniería de datos
+databricks,,Ingeniería de datos
+dbt,,Ingeniería de datos
+kafka,,Ingeniería de datos
+snowflake,,Ingeniería de datos
+spark,pyspark | sparksql,Ingeniería de datos
+aws,amazon web services | sagemaker | redshift,Cloud
+azure,,Cloud
+gcp,google cloud | bigquery | vertex,Cloud
+power bi,,BI
+tableau,,BI
+docker,,MLOps
+kubernetes,k8s,MLOps
+mlops,llmops,MLOps
+inglés,english,Idiomas
+Ciberseguridad,cyber | cybersecurity | cyber risk | ciberriesgo | ciberdefensa,Dominio

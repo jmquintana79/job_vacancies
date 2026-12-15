@@ -6,14 +6,17 @@ Spanish) that map to it, so "IA", "AI" and "inteligencia artificial" count as th
 A missing value means "not mentioned", never "not required": the snippet is a cut of the
 description.
 
-The dictionaries are the single source of truth: the dashboard legend is built from them.
+The dictionaries are the single source of truth: the dashboard legend is built from them. The
+skills are in ``reference/skills.csv`` (see ``skills.py``), where the user adds new ones.
 """
 
 import re
-import unicodedata
 from dataclasses import dataclass
 
 import pandas as pd
+
+from job_vacancies import skills as skill_dictionary
+from job_vacancies.text import normalize_text as normalize_text
 
 NOT_STATED = "sin dato"
 
@@ -29,26 +32,11 @@ class Term:
         name: Canonical value stored in the data and shown in the dashboards.
         pattern: Regular expression matched on the lower-case text without accents.
         examples: Synonyms shown in the dashboard legend.
-        family: Group of the term (only used for skills).
     """
 
     name: str
     pattern: str
     examples: str
-    family: str = ""
-
-
-def normalize_text(text: str) -> str:
-    """Lower-case the text and strip the accents, so "Híbrido" matches "hibrido".
-
-    Args:
-        text: Any text.
-
-    Returns:
-        The normalized text.
-    """
-    decomposed = unicodedata.normalize("NFKD", text.lower())
-    return "".join(char for char in decomposed if not unicodedata.combining(char))
 
 
 # %% DICTIONARIES
@@ -151,88 +139,6 @@ WORK_MODES: tuple[Term, ...] = (
     ),
 )
 
-SKILLS: tuple[Term, ...] = (
-    Term(
-        "python",
-        r"\bpython\b|\bpandas\b|scikit|sklearn|numpy",
-        "Python, pandas, scikit-learn",
-        "Lenguajes",
-    ),
-    Term(
-        "sql",
-        r"\bsql\b|postgres|mysql|t-sql|pl/sql|\boracle\b",
-        "SQL, PostgreSQL, MySQL",
-        "Lenguajes",
-    ),
-    Term("r", r"(^|[\s,/(])r([\s,/).]|$)|\brstudio\b", "R, RStudio", "Lenguajes"),
-    Term("scala", r"\bscala\b", "Scala", "Lenguajes"),
-    Term("java", r"\bjava\b(?!script)", "Java", "Lenguajes"),
-    Term(
-        "machine learning",
-        r"machine learning|aprendizaje automatico|\bml\b",
-        "machine learning, ML, aprendizaje automático",
-        "ML / IA",
-    ),
-    Term(
-        "deep learning",
-        r"deep learning|aprendizaje profundo|pytorch|tensorflow|keras|redes neuronales|"
-        r"neural network",
-        "deep learning, PyTorch, TensorFlow, redes neuronales",
-        "ML / IA",
-    ),
-    Term(
-        "IA generativa / LLM",
-        r"genai|gen ai|generative ai|ia generativa|\bllms?\b|\bgpt|langchain|\brag\b|openai|"
-        r"prompt",
-        "GenAI, IA generativa, LLM, GPT, RAG, LangChain",
-        "ML / IA",
-    ),
-    Term(
-        "IA",
-        r"\b(ai|ia)\b|inteligencia artificial|artificial intelligence",
-        "IA, AI, inteligencia artificial (genérico)",
-        "ML / IA",
-    ),
-    Term(
-        "NLP",
-        r"\bnlp\b|\bpln\b|natural language|lenguaje natural",
-        "NLP, PLN, lenguaje natural",
-        "ML / IA",
-    ),
-    Term(
-        "visión por computador",
-        r"computer vision|vision (por|artificial|computacional)",
-        "computer vision, visión artificial",
-        "ML / IA",
-    ),
-    Term("estadística", r"estadistic|statistic", "estadística, statistics", "ML / IA"),
-    Term("spark", r"spark", "Spark, PySpark", "Ingeniería de datos"),
-    Term("databricks", r"databricks", "Databricks", "Ingeniería de datos"),
-    Term("airflow", r"airflow", "Airflow", "Ingeniería de datos"),
-    Term("dbt", r"\bdbt\b", "dbt", "Ingeniería de datos"),
-    Term("kafka", r"kafka", "Kafka", "Ingeniería de datos"),
-    Term("snowflake", r"snowflake", "Snowflake", "Ingeniería de datos"),
-    Term(
-        "aws",
-        r"\baws\b|amazon web services|sagemaker|redshift",
-        "AWS, SageMaker, Redshift",
-        "Cloud",
-    ),
-    Term("azure", r"azure", "Azure", "Cloud"),
-    Term(
-        "gcp",
-        r"\bgcp\b|google cloud|bigquery|vertex",
-        "GCP, Google Cloud, BigQuery, Vertex",
-        "Cloud",
-    ),
-    Term("power bi", r"power ?bi", "Power BI", "BI"),
-    Term("tableau", r"tableau", "Tableau", "BI"),
-    Term("docker", r"docker", "Docker", "MLOps"),
-    Term("kubernetes", r"kubernetes|\bk8s\b", "Kubernetes, k8s", "MLOps"),
-    Term("mlops", r"mlops", "MLOps", "MLOps"),
-    Term("inglés", r"ingles|english", "inglés, English", "Idiomas"),
-)
-
 # Salary bands (gross per year, euros): label and upper bound
 SALARY_BANDS: tuple[tuple[str, float], ...] = (
     ("<30k", 30_000),
@@ -293,18 +199,6 @@ def snippet_seniority(text: str) -> str:
     if len(found) != 1 or _SEVERAL_JOBS.search(text):
         return NOT_STATED
     return found.pop()
-
-
-def find_skills(text: str) -> list[str]:
-    """Return every skill mentioned in the text, in dictionary order.
-
-    Args:
-        text: Normalized text (see ``normalize_text``).
-
-    Returns:
-        Canonical skill names.
-    """
-    return [term.name for term in SKILLS if _match(term, text)]
 
 
 # %% EXPERIENCE AND SALARY
@@ -411,7 +305,8 @@ def enrich(ads: pd.DataFrame) -> pd.DataFrame:
     seniority = titles.map(lambda t: first_match(SENIORITIES, t))
     out["seniority"] = seniority.where(seniority != NOT_STATED, snippets.map(snippet_seniority))
     out["work_mode"] = texts.map(lambda t: first_match(WORK_MODES, t))
-    out["skills"] = texts.map(find_skills)
+    skills = skill_dictionary.load()
+    out["skills"] = texts.map(lambda t: skill_dictionary.find(t, skills))
     out["experience_years"] = texts.map(experience_years)
     out["experience_band"] = out["experience_years"].map(lambda v: band(v, EXPERIENCE_BANDS))
     salaries = out["salary"].map(parse_salary) if "salary" in out else pd.Series(dtype=object)

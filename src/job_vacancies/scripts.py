@@ -11,14 +11,23 @@ Examples:
     job-vacancies companies             # unify the company names and classify the new ones
     job-vacancies companies --force     # classify them all again (except the manual rows)
     job-vacancies dashboards --which jooble
+    job-vacancies skills add "Ciberseguridad" --family Dominio --synonyms "cyber, cybersecurity"
+    job-vacancies skills list           # also suggest
+    job-vacancies sectors add "ebury" --sector "Banca y finanzas"
+    job-vacancies sectors list          # also suggest
     job-vacancies indeed                # one source, always downloaded (also eurostat, ine)
 """
 
 import argparse
 import logging
+from collections import Counter
+from typing import TYPE_CHECKING
 
 from job_vacancies import __version__
 from job_vacancies.config import DATA_DIR, DASHBOARDS_DIR, ensure_data_dirs
+
+if TYPE_CHECKING:
+    import pandas as pd
 
 logger = logging.getLogger(__name__)
 
@@ -54,6 +63,30 @@ def _build_parser() -> argparse.ArgumentParser:
     companies.add_argument(
         "--force", action="store_true", help="Classify every company again, except manual rows."
     )
+
+    skills = commands.add_parser("skills", help="Dictionary of skills (reference/skills.csv).")
+    actions = skills.add_subparsers(dest="action", required=True)
+    add = actions.add_parser("add", help="Add a skill, or synonyms to an existing one.")
+    add.add_argument("name", help="Skill name.")
+    add.add_argument("--family", required=True, help="Family of the skill, e.g. Dominio.")
+    add.add_argument("--synonyms", default="", help="Other ways to write it, comma separated.")
+    add.add_argument("--force", action="store_true", help="Add it even if another skill finds it.")
+    actions.add_parser("list", help="List the skills in alphabetical order.")
+    suggest = actions.add_parser("suggest", help="Frequent phrases that are not a skill yet.")
+    suggest.add_argument("--top", type=int, default=40, help="Phrases and words shown.")
+    suggest.add_argument("--min-ads", type=int, default=4, help="Minimum ads with the phrase.")
+
+    sectors = commands.add_parser(
+        "sectors", help="Company keywords that give a sector (reference/sector_keywords.csv)."
+    )
+    actions = sectors.add_subparsers(dest="action", required=True)
+    add = actions.add_parser("add", help="Add a keyword of the company name and its sector.")
+    add.add_argument("keyword", help="Word or phrase of the company name.")
+    add.add_argument("--sector", required=True, help="One of the sectors of the project.")
+    add.add_argument("--force", action="store_true", help="Change the sector of a keyword.")
+    actions.add_parser("list", help="List the keywords in alphabetical order.")
+    suggest = actions.add_parser("suggest", help="Companies without a sector, most ads first.")
+    suggest.add_argument("--top", type=int, default=40, help="Companies shown.")
 
     dashboards = commands.add_parser("dashboards", help="Build the HTML dashboards.")
     dashboards.add_argument("--which", choices=("history", "jooble", "all"), default="all")
@@ -122,6 +155,120 @@ def _companies(force: bool, build: bool = True) -> None:
         dashboards.build_jooble()
 
 
+def _saved_ads() -> "pd.DataFrame":
+    """Saved Jooble ads (empty before the first download)."""
+    from job_vacancies.config import source_dir
+    from job_vacancies.storage import load_snapshots
+
+    return load_snapshots(source_dir("jooble") / "ads")
+
+
+def _print_table(rows: list[tuple[object, ...]], header: tuple[str, ...]) -> None:
+    """Print aligned columns."""
+    cells = [header, *(tuple(str(value) for value in row) for row in rows)]
+    widths = [max(len(row[i]) for row in cells) for i in range(len(header))]
+    for row in cells:
+        print("  ".join(v.ljust(w) for v, w in zip(row, widths, strict=True)).rstrip())
+
+
+def _skills(args: argparse.Namespace) -> None:
+    """Add, list or suggest skills."""
+    from job_vacancies import enrichment, skills
+    from job_vacancies.text import normalize_text
+    from job_vacancies.visualization import dashboards
+
+    ads = _saved_ads()
+    if args.action == "add":
+        try:
+            skill, changed = skills.add(
+                args.name, args.family, args.synonyms.split(","), force=args.force
+            )
+        except ValueError as error:
+            raise SystemExit(str(error)) from None
+        synonyms = ", ".join(skill.synonyms) or "none"
+        if not changed:
+            print(f"{skill.name} ({skill.family}) already exists. Synonyms: {synonyms}")
+            return
+        print(f"Saved {skill.name} ({skill.family}). Synonyms: {synonyms}")
+        if not ads.empty:
+            found = enrichment.enrich(ads)
+            found = found[found["skills"].map(lambda names: skill.name in names)]
+            print(f"Found in {len(found)} of {len(ads)} ads")
+            for title in found["title"].head(5):
+                print(f"  - {title}")
+            dashboards.build_jooble()
+    elif args.action == "list":
+        counts: Counter[str] = Counter()
+        if not ads.empty:
+            counts.update(enrichment.enrich(ads)["skills"].explode().dropna())
+        rows: list[tuple[object, ...]] = [
+            (s.name, s.family, counts.get(s.name, 0), ", ".join(s.synonyms))
+            for s in sorted(skills.load(), key=lambda s: normalize_text(s.name))
+        ]
+        _print_table(rows, ("SKILL", "FAMILY", "ADS", "SYNONYMS"))
+    elif ads.empty:
+        logger.warning("No Jooble ads saved yet: run invoke collect.daily first")
+    else:
+        table = skills.suggest(ads, skills.load(), min_ads=args.min_ads)
+        single = ~table["phrase"].str.contains(" ")
+        for part, header in ((table[~single], "PHRASE"), (table[single], "WORD")):
+            _print_table(
+                list(part.head(args.top).itertuples(index=False, name=None)),
+                (header, "ADS", "COMPANIES", "EXAMPLE"),
+            )
+            print()
+
+
+def _sectors(args: argparse.Namespace) -> None:
+    """Add, list or suggest company keywords with their sector."""
+    from job_vacancies import companies, sector_keywords
+    from job_vacancies.visualization import dashboards
+
+    if args.action == "add":
+        try:
+            keyword, saved = sector_keywords.add(
+                args.keyword, args.sector, companies.USER_SECTORS, force=args.force
+            )
+        except ValueError as error:
+            raise SystemExit(str(error)) from None
+        print(f"{'Saved' if saved else 'Already exists:'} {keyword.keyword} -> {keyword.sector}")
+        # Also when it exists: the file may have been edited by hand
+        changed = companies.apply_user_keywords()
+        print(f"{len(changed)} companies changed sector")
+        for name in changed:
+            print(f"  - {name}")
+        if changed and not _saved_ads().empty:
+            dashboards.build_jooble()
+        return
+    table = companies.load()
+    if args.action == "list":
+        keywords = sector_keywords.load()
+        rows: list[tuple[object, ...]] = []
+        for keyword in keywords:
+            names = [
+                row["company"]
+                for row in table.to_dict("records")
+                if sector_keywords.find(
+                    [row["company"], *row["aliases"].split(companies.ALIAS_SEP)], [keyword]
+                )
+            ]
+            rows.append((keyword.keyword, keyword.sector, len(names), ", ".join(names[:3])))
+        if rows:
+            _print_table(rows, ("KEYWORD", "SECTOR", "COMPANIES", "EXAMPLES"))
+        else:
+            print("No keywords yet. Add one with invoke sectors.add")
+        print("\nSectors: " + ", ".join(sorted(companies.USER_SECTORS)))
+        return
+    ads = _saved_ads()
+    if ads.empty:
+        logger.warning("No Jooble ads saved yet: run invoke collect.daily first")
+        return
+    named = companies.add_sector(ads, table)
+    pending = named[named["sector"] == companies.NOT_CLASSIFIED]["company"].value_counts()
+    print(f"{len(pending)} companies without a sector")
+    _print_table([(n, c) for n, c in pending.head(args.top).items()], ("COMPANY", "ADS"))
+
+
 def main(argv: list[str] | None = None) -> None:
     """Run the command line interface.
 
@@ -148,6 +295,10 @@ def main(argv: list[str] | None = None) -> None:
         _daily(args)
     elif args.command == "companies":
         _companies(args.force)
+    elif args.command == "skills":
+        _skills(args)
+    elif args.command == "sectors":
+        _sectors(args)
     elif args.command == "dashboards":
         from job_vacancies.visualization import dashboards
 

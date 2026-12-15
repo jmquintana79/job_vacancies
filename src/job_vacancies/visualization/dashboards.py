@@ -14,7 +14,7 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-from job_vacancies import analysis, companies, enrichment
+from job_vacancies import analysis, companies, enrichment, skills
 from job_vacancies.config import DASHBOARDS_DIR, source_dir
 from job_vacancies.storage import load_snapshots
 
@@ -854,7 +854,8 @@ def jooble_section(
         f"sin clasificar (última fila). En <b>{companies.RECRUITER}</b> el sector es el de la "
         "consultora de selección, no el del cliente final. Se clasifica con una lista de "
         "recruiters, la industria de la empresa en Wikidata y palabras clave del nombre; se "
-        "corrige a mano en <code>reference/companies.csv</code>.</p>"
+        "corrige con <code>invoke sectors.add</code> o a mano en "
+        "<code>reference/companies.csv</code>.</p>"
         "<div class='tablewrap top10'><table><thead><tr><th>#</th><th>Sector</th>"
         f"<th>Empresas</th><th>Ofertas</th>{level_heads}</tr></thead><tbody>"
         + sector_rows
@@ -884,13 +885,17 @@ def jooble_section(
 def taxonomy_legend() -> str:
     """HTML legend of the dictionaries that classify the ads (built from ``enrichment``)."""
 
-    def rows(terms: Iterable[enrichment.Term], with_family: bool = False) -> str:
+    def rows(terms: Iterable[enrichment.Term]) -> str:
         return "".join(
-            "<tr>"
-            + (f"<td>{html.escape(t.family)}</td>" if with_family else "")
-            + f"<td><b>{html.escape(t.name)}</b></td><td>{html.escape(t.examples)}</td></tr>"
+            f"<tr><td><b>{html.escape(t.name)}</b></td><td>{html.escape(t.examples)}</td></tr>"
             for t in terms
         )
+
+    skill_rows = "".join(
+        f"<tr><td>{html.escape(s.family)}</td><td><b>{html.escape(s.name)}</b></td>"
+        f"<td>{html.escape(', '.join(s.synonyms) or s.name)}</td></tr>"
+        for s in skills.load()
+    )
 
     def table(title: str, body: str, with_family: bool = False) -> str:
         head = "<th>Familia</th>" if with_family else ""
@@ -906,13 +911,16 @@ def taxonomy_legend() -> str:
         "deducen buscando sinónimos (en inglés y en español, sin tildes ni mayúsculas) y se "
         "unifican en un valor canónico. El <b>rol</b> sale solo del título; el "
         "<b>nivel</b>, del título y, si no lo dice, del extracto (solo senior, medio y junior "
-        "junto al nombre del puesto); <b>modalidad, skills y experiencia</b>, del título y el extracto. Si nada coincide, "
+        "junto al nombre del puesto); <b>modalidad, skills y experiencia</b>, del título y el "
+        "extracto. Si nada coincide, "
         "el valor es «sin dato» (rol: «otros»). En rol, nivel y modalidad gana el primer "
         "valor de la tabla que coincida; una oferta puede tener varias skills.</p>"
         + table("Rol", rows(enrichment.ROLES))
         + table("Nivel (seniority)", rows(enrichment.SENIORITIES))
         + table("Modalidad", rows(enrichment.WORK_MODES))
-        + table("Skills", rows(enrichment.SKILLS, with_family=True), with_family=True)
+        + table("Skills", skill_rows, with_family=True)
+        + "<p>Las skills están en <code>reference/skills.csv</code>: añade las tuyas con "
+        "<code>invoke skills.add</code>. Un asterisco vale por cualquier terminación.</p>"
         + "<h3>Salario y experiencia</h3><ul>"
         "<li><b>Salario</b>: bruto anual en euros, punto medio del rango publicado; el mensual "
         "se multiplica por 12 y los importes por día u hora, o en otra moneda, se descartan. "

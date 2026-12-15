@@ -28,12 +28,14 @@ Recopilación de vacantes de empleo en Madrid, actuales e históricas, para aná
   público y no están confirmadas las condiciones de Jooble para republicar sus ofertas). El
   dashboard histórico sí: se generan
   con `invoke dashboards.build` desde los datos guardados, y los cálculos van en `analysis.py`.
-- Las columnas derivadas del texto de las ofertas (rol, skills, salario...) salen de los
-  diccionarios de `enrichment.py`, que también generan la leyenda del dashboard: cambia los
-  sinónimos solo ahí.
+- Las columnas derivadas del texto de las ofertas (rol, nivel, salario...) salen de los
+  diccionarios de `enrichment.py`, y las skills de `reference/skills.csv` (`skills.py`); ambos
+  generan la leyenda del dashboard: cambia los sinónimos solo ahí. El usuario amplía las skills con
+  `invoke skills.add`: no quites las suyas.
 - El sector de las empresas está en `reference/companies.csv` (versionado; `companies.py`): lista
   de recruiters, Wikidata y palabras clave, sin LLM ni API de pago (decisión del usuario). Las
-  filas con `source` = `manual` no se sobrescriben nunca.
+  filas con `source` = `manual` no se sobrescriben nunca. Las palabras clave del usuario
+  (`reference/sector_keywords.csv`, `invoke sectors.add`) mandan sobre todo lo demás.
 
 ## Trabajo con el usuario
 
