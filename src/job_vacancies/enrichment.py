@@ -227,7 +227,7 @@ def experience_years(text: str) -> float | None:
     return float(min(numbers)) if numbers else None
 
 
-def _to_number(text: str) -> float:
+def to_number(text: str) -> float:
     """Parse "52333.33", "45.000" or "45,5" and a trailing "k"."""
     thousands = 1000.0 if text.endswith("k") else 1.0
     text = text.rstrip("k")
@@ -237,7 +237,7 @@ def _to_number(text: str) -> float:
     return float(text.replace(",", ".")) * thousands
 
 
-_AMOUNT = re.compile(r"\d+(?:[.,]\d+)*k?")
+AMOUNT = re.compile(r"\d+(?:[.,]\d+)*k?")
 
 
 def parse_salary(text: str | None) -> tuple[float | None, float | None]:
@@ -264,7 +264,7 @@ def parse_salary(text: str | None) -> tuple[float | None, float | None]:
         factor = 12.0
     else:
         return None, None
-    amounts = [_to_number(a) * factor for a in _AMOUNT.findall(value)]
+    amounts = [to_number(a) * factor for a in AMOUNT.findall(value)]
     amounts = [a for a in amounts if SALARY_RANGE[0] <= a <= SALARY_RANGE[1]]
     if not amounts:
         return None, None

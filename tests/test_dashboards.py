@@ -148,3 +148,13 @@ def test_jooble_remote_ads_only_in_the_lists(tmp_path: Path) -> None:
     assert "<td title='Sevilla'>Remoto España</td>" in page
     assert "11 ofertas de datos guardadas de Madrid" in page
     assert "title='Lejana SL'" not in page  # companies ranking
+
+
+def test_jooble_salary_in_another_currency(tmp_path: Path) -> None:
+    ads = _jooble()
+    ads["salary_eur"] = None
+    ads.loc[0, ["title", "salary", "salary_eur"]] = [
+        "Data Scientist", "93200 £/año", "≈ 112.000 €/año",
+    ]  # fmt: skip
+    page = dashboards.build_jooble_dashboard(ads, tmp_path / "j.html").read_text("utf-8")
+    assert "<td data-v='otra moneda'>≈ 112.000 €/año (93200 £/año)</td>" in page

@@ -26,6 +26,8 @@ Recopilación de vacantes de empleo en Madrid, actuales e históricas, para aná
   vez en cuando) e `invoke collect.daily` (Jooble; incremental, hasta a diario). Cada una genera
   su propio dashboard (`historico_vacantes.html` y `ofertas_jooble.html`). Las comprobaciones de
   frescura y cuota están en `freshness.py`, `history.py` y `sources/jooble.py`: no las quites.
+- Los salarios en otra moneda (`currency.py`, cambio del BCE en `sources/ecb.py`) solo se convierten
+  para mostrarlos en las tablas: no los metas en las gráficas ni en las medianas.
 - No se versiona `data/` (salvo los `.gitkeep`) ni `dashboards/ofertas_jooble.html` (el repo es
   público y no están confirmadas las condiciones de Jooble para republicar sus ofertas). El
   dashboard histórico sí: se generan

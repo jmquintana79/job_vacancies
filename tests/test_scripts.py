@@ -21,6 +21,7 @@ def no_side_effects(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str
     built: list[str] = []
     monkeypatch.setattr(scripts, "ensure_data_dirs", lambda: None)
     monkeypatch.setattr(scripts, "DASHBOARDS_DIR", tmp_path)
+    monkeypatch.setattr(scripts, "_exchange_rates", lambda: None)
     monkeypatch.setattr(dashboards, "build_history", lambda: built.append("history"))
     monkeypatch.setattr(dashboards, "build_jooble", lambda: built.append("jooble"))
     return built

@@ -228,6 +228,17 @@ ubicación con las reglas de [`remote.py`](src/job_vacancies/remote.py):
 Estas ofertas solo salen en las tablas de ofertas por nivel. Las gráficas y las tablas de sectores y
 empresas describen el mercado de Madrid, y una muestra filtrada de remotas las sesgaría.
 
+### Salarios en otra moneda
+
+Los salarios en libras, dólares o francos suizos se ven en las tablas en euros junto al original, por
+ejemplo «≈ 112.000 €/año (93200 £/año)». No entran en las gráficas ni en las medianas, porque
+reflejan el mercado de otro país. `collect.daily` usa el tipo de cambio del
+[BCE](https://data.ecb.europa.eu/help/api/data) (gratis y sin clave) del día de publicación de la
+oferta, o del último día laborable anterior, y lo guarda por oferta en
+`data/raw/jooble/exchange_rates.parquet` para que la conversión no cambie. Un «$» sin más se lee como
+dólar estadounidense. Si el BCE no responde, se ve el salario original y se reintenta en la
+siguiente ejecución.
+
 ### Comprobaciones de seguridad
 
 Ninguna de las dos recogidas se cae por un fallo de red o de cuota: avisan por terminal y siguen.
@@ -261,7 +272,8 @@ Opcional: `JOB_VACANCIES_DATA_DIR` en el entorno para guardar los datos en otro 
 ```
 src/job_vacancies/
     config/          rutas del proyecto (data/, dashboards/)
-    sources/         un módulo por fuente: indeed, eurostat, ine, jooble
+    sources/         un módulo por fuente: indeed, eurostat, ine, jooble, ecb
+    currency.py      salarios en otra moneda, convertidos a euros para las tablas
     remote.py        qué ofertas de fuera de Madrid son remotas
     enrichment.py    diccionarios y columnas derivadas del texto de las ofertas
     skills.py        diccionario de skills (reference/skills.csv) y sugerencias
@@ -298,6 +310,7 @@ invoke dev.test --slow      # incluye las descargas reales
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 0.8.2 | 2026-12-15 | Tablas de ofertas: los salarios en otra moneda se muestran también en euros, con el cambio del BCE del día de publicación, y siguen fuera de las gráficas |
 | 0.8.1 | 2026-12-15 | Gráficas de salario con cajas y un punto por oferta: mínimos, puntos medios y máximos por rol y skill, y máximos por sector; las tareas que cambian datos o diccionarios regeneran siempre el dashboard de Jooble |
 | 0.8.0 | 2026-12-15 | `collect.daily` busca también ofertas remotas del resto de España (hasta 10 peticiones más), que salen en las tablas de ofertas con la columna «Ubicación»; gráficas de salario con mínimo, punto medio y máximo, todos los roles y sectores y marca de muestra baja; se quita «Experiencia pedida por nivel» |
 | 0.7.0 | 2026-12-15 | Dashboard de Jooble: los data analyst cuentan en sectores, empresas y ofertas por nivel, y ese rol deja fuera a analistas programadores, funcionales, de sistemas y de reporting financiero; sector «Defensa y aeroespacial» |

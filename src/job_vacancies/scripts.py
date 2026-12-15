@@ -133,7 +133,24 @@ def _daily(args: argparse.Namespace) -> None:
         raise SystemExit(str(error)) from None
     if path is not None:
         _companies(force=False, build=False)
+    _exchange_rates()
     dashboards.build_jooble()
+
+
+def _exchange_rates() -> None:
+    """Save the exchange rate of the ads with a salary in another currency."""
+    import requests
+
+    from job_vacancies.sources import ecb
+
+    ads = _saved_ads()
+    if ads.empty:
+        return
+    try:
+        ecb.update(ads)
+    except (requests.RequestException, KeyError, ValueError) as error:
+        # Only a help to read the tables: the next run tries again
+        logger.warning("Exchange rates not updated (%s): salaries shown as published", error)
 
 
 def _companies(force: bool, build: bool = True) -> None:

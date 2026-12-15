@@ -14,8 +14,9 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-from job_vacancies import analysis, companies, enrichment, remote, skills
+from job_vacancies import analysis, companies, currency, enrichment, remote, skills
 from job_vacancies.config import DASHBOARDS_DIR, source_dir
+from job_vacancies.sources import ecb
 from job_vacancies.storage import load_snapshots
 from job_vacancies.visualization import table_filters
 
@@ -904,6 +905,8 @@ def jooble_section(
     def _salary_cell(row: pd.Series) -> str:
         if pd.isna(row["salary"]):
             return ""
+        if isinstance(row.get("salary_eur"), str):
+            return html.escape(f"{row['salary_eur']} ({row['salary']})")
         parsed = "" if pd.isna(row["salary_annual"]) else f" ({row['salary_band']})"
         return html.escape(str(row["salary"])) + parsed
 
@@ -911,6 +914,8 @@ def jooble_section(
         """Filter by band: nearly every published salary is different."""
         if pd.isna(row["salary"]):
             return ""
+        if currency.foreign_currency(row["salary"]):
+            return "otra moneda"
         unparsed = pd.isna(row["salary_annual"])
         return html.escape("sin banda" if unparsed else str(row["salary_band"]))
 
@@ -953,7 +958,9 @@ def jooble_section(
         "oferta es de una ciudad y solo cita el remoto de pasada. Van de la más reciente a la "
         "más antigua dentro de cada nivel. «Desconocido»: ni el título ni el extracto dicen el "
         "nivel. Se ven las 10 primeras de cada nivel; desliza para ver el resto. Pulsa en un "
-        "nivel para plegarlo y en ▾ para filtrar por una columna (el salario, por banda). Cada "
+        "nivel para plegarlo y en ▾ para filtrar por una columna (el salario, por banda). Los "
+        "salarios en otra moneda salen convertidos a euros con el cambio del BCE del día de "
+        "publicación (≈) y no cuentan en las gráficas de salario. Cada "
         "filtro afecta solo a su tabla.</p>"
     )
     for level in SENIORITY_ORDER:
@@ -1405,6 +1412,8 @@ def build_jooble(folder: Path | None = None) -> Path:
     """
     folder = folder or DASHBOARDS_DIR
     ads = load_snapshots(source_dir("jooble") / "ads")
+    if not ads.empty:
+        ads = currency.add_euros(ads, ecb.load())
     return build_jooble_dashboard(
         ads, folder / f"{JOOBLE_NAME}.html", company_table=companies.load()
     )
