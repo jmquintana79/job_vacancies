@@ -79,7 +79,7 @@ SECTOR_RULES: tuple[SectorRule, ...] = (
     ),
     SectorRule(
         "Salud y farma",
-        r"pharma|farma|health|salud|hospital|medic|biotec|biolog|clinic|laborator|diagnost",
+        r"pharma|farma|health|salud|hospital(?!ity)|medic|biotec|biolog|clinic|laborator|diagnost",
     ),
     SectorRule(
         "Industria y automoción",
@@ -129,7 +129,10 @@ SECTOR_RULES: tuple[SectorRule, ...] = (
         "Inmobiliaria y construcción",
         r"real estate|inmobil|construc|property|infraestructur|infrastructure",
     ),
-    SectorRule("Turismo y hostelería", r"touris|turism|hotel|hostel|travel|viaje|restaur|catering"),
+    SectorRule(
+        "Turismo y hostelería",
+        r"touris|turism|hotel|hostel|hospitality|travel|viaje|restaur|catering",
+    ),
 )
 
 SECTORS: tuple[str, ...] = (*(rule.sector for rule in SECTOR_RULES), "Otros", NOT_CLASSIFIED)

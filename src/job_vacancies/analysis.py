@@ -4,6 +4,8 @@ Every function takes the raw tables saved by ``job_vacancies.sources`` and retur
 table ready to plot, so the dashboards only draw and the logic is tested here.
 """
 
+from collections.abc import Sequence
+
 import pandas as pd
 
 # Eurostat NACE Rev. 2 sections, with the Spanish labels shown in the dashboards
@@ -324,65 +326,56 @@ def band_distribution(
     return share, len(data)
 
 
-def company_ranking(ads: pd.DataFrame) -> pd.DataFrame:
-    """Ads per company, most first, with how many are data scientist and lead or principal.
+# Data science and AI jobs: the ones the rankings and the lists of ads are about
+DATA_SCIENCE_ROLES = ("data scientist", "ML/AI engineer")
+
+
+def _count_levels(ads: pd.DataFrame, column: str, levels: Sequence[str]) -> pd.DataFrame:
+    """Ads per value of a column: ``ads`` and one column per seniority level."""
+    counts = pd.crosstab(ads[column], ads["seniority"]).reindex(columns=list(levels), fill_value=0)
+    counts.insert(0, "ads", ads.groupby(column).size())
+    return counts
+
+
+def company_ranking(ads: pd.DataFrame, levels: Sequence[str]) -> pd.DataFrame:
+    """Ads per company, most first, split by seniority level.
 
     Args:
-        ads: Enriched ads (``company``, ``role``, ``seniority`` and ``updated`` columns, and
-            ``sector`` if known).
+        ads: Enriched ads with ``company``, ``sector``, ``seniority`` and ``updated``.
+        levels: Seniority levels, one column each.
 
     Returns:
-        One row per company: ``company``, ``ads``, ``data_scientist``, ``lead_principal``,
-        ``last`` (latest publication date) and ``sector`` (if the ads have it), sorted by ads
-        and then by name.
+        One row per company: ``company``, ``ads``, one column per level, ``sector`` and
+        ``last`` (latest publication date), sorted by ads and then by name.
     """
     known = ads.dropna(subset=["company"])
-    extra = {"sector": ("sector", "first")} if "sector" in known.columns else {}
-    table = (
-        known.assign(
-            data_scientist=known["role"] == "data scientist",
-            lead_principal=known["seniority"].isin(["lead", "principal"]),
-        )
-        .groupby("company")
-        .agg(
-            ads=("company", "size"),
-            data_scientist=("data_scientist", "sum"),
-            lead_principal=("lead_principal", "sum"),
-            last=("updated", "max"),
-            **extra,
-        )
-        .reset_index()
-    )
+    table = _count_levels(known, "company", levels)
+    groups = known.groupby("company")
+    table["sector"] = groups["sector"].first()
+    table["last"] = groups["updated"].max()
+    table = table.reset_index()
     table["key"] = table["company"].str.lower()
     table = table.sort_values(by=["ads", "key"], ascending=[False, True])
     return table.drop(columns="key").reset_index(drop=True)
 
 
-def sector_ranking(ads: pd.DataFrame, last: str | None = None) -> pd.DataFrame:
-    """Ads and companies per sector, most ads first.
+def sector_ranking(
+    ads: pd.DataFrame, levels: Sequence[str], last: str | None = None
+) -> pd.DataFrame:
+    """Ads and companies per sector, most ads first, split by seniority level.
 
     Args:
-        ads: Enriched ads with ``sector``, ``company``, ``role`` and ``seniority``.
+        ads: Enriched ads with ``sector``, ``company`` and ``seniority``.
+        levels: Seniority levels, one column each.
         last: A sector to put at the end whatever its size (e.g. the unclassified one).
 
     Returns:
-        One row per sector: ``sector``, ``companies``, ``ads``, ``data_scientist`` and
-        ``lead_principal``.
+        One row per sector: ``sector``, ``ads``, one column per level and ``companies``.
     """
-    table = (
-        ads.assign(
-            data_scientist=ads["role"] == "data scientist",
-            lead_principal=ads["seniority"].isin(["lead", "principal"]),
-        )
-        .groupby("sector")
-        .agg(
-            companies=("company", "nunique"),
-            ads=("sector", "size"),
-            data_scientist=("data_scientist", "sum"),
-            lead_principal=("lead_principal", "sum"),
-        )
-        .reset_index()
-    )
+    known = ads.dropna(subset=["company"])
+    table = _count_levels(known, "sector", levels)
+    table["companies"] = known.groupby("sector")["company"].nunique()
+    table = table.reset_index()
     table["is_last"] = table["sector"] == last
     table = table.sort_values(by=["is_last", "ads", "sector"], ascending=[True, False, True])
     return table.drop(columns="is_last").reset_index(drop=True)

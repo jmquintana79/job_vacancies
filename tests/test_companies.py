@@ -30,6 +30,8 @@ def test_normalize_company(name: str, key: str) -> None:
     [
         ("pharmaceutical industry", "Salud y farma"),
         ("insurance", "Seguros"),
+        ("hospitality industry", "Turismo y hostelería"),
+        ("Hospital La Paz", "Salud y farma"),
         ("financial services", "Banca y finanzas"),
         ("Banco Santander", "Banca y finanzas"),
         ("IT consulting", "Consultoría y servicios IT"),

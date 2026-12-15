@@ -99,7 +99,7 @@ def test_company_ranking() -> None:
     ads = pd.DataFrame(
         {
             "company": ["b", "B2", "a", "a", "c", "c", None],
-            "role": ["data scientist", "bi", "data scientist", "bi", "bi", "bi", "bi"],
+            "sector": ["x", "y", "x", "x", "y", "y", "y"],
             "seniority": ["senior", "lead", "principal", "senior", "senior", "senior", "lead"],
             "updated": pd.to_datetime(
                 [
@@ -114,9 +114,25 @@ def test_company_ranking() -> None:
             ),
         }
     )
-    table = analysis.company_ranking(ads)
+    table = analysis.company_ranking(ads, ["principal", "lead", "senior", "junior"])
     assert list(table["company"]) == ["a", "c", "b", "B2"]
     assert list(table["ads"]) == [2, 2, 1, 1]
     first = table.iloc[0]
-    assert (first["data_scientist"], first["lead_principal"]) == (1, 1)
+    assert (first["principal"], first["senior"], first["junior"]) == (1, 1, 0)
+    assert first["sector"] == "x"
     assert first["last"] == pd.Timestamp("2026-12-05")
+
+
+def test_sector_ranking() -> None:
+    ads = pd.DataFrame(
+        {
+            "company": ["a", "a", "b", "c", "d", None],
+            "sector": ["none", "none", "none", "x", "x", "x"],
+            "seniority": ["senior", "unknown", "unknown", "senior", "lead", "lead"],
+        }
+    )
+    table = analysis.sector_ranking(ads, ["lead", "senior", "unknown"], last="none")
+    assert list(table["sector"]) == ["x", "none"]  # last, although it has more ads
+    assert list(table["ads"]) == [2, 3]
+    assert list(table["companies"]) == [2, 2]
+    assert table.loc[1, ["lead", "senior", "unknown"]].tolist() == [0, 1, 2]

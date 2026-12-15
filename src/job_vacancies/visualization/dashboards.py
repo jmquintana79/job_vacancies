@@ -475,13 +475,14 @@ SEQUENTIAL = [
 ]
 BAND_COLORS = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#0f4a96"]
 
-SENIORITY_ORDER = ["principal", "lead", "senior", "junior", enrichment.NOT_STATED]
+SENIORITY_ORDER = ["principal", "lead", "senior", "medio", "junior", enrichment.NOT_STATED]
 SENIORITY_NAMES = {
     "principal": "Principal / Staff",
     "lead": "Lead / Head / Manager",
     "senior": "Senior",
+    "medio": "Medio",
     "junior": "Junior",
-    enrichment.NOT_STATED: "Sin nivel en el título",
+    enrichment.NOT_STATED: "Desconocido",
 }
 ROLE_ORDER = [term.name for term in enrichment.ROLES] + [enrichment.OTHER_ROLE]
 
@@ -620,8 +621,8 @@ def jooble_section(
 
     Returns:
         Blocks of (heading, charts), the key findings and the HTML tables by anchor:
-        ``sectores``, ``empresas`` (companies ranked by senior+ ads) and ``ofertas``
-        (senior+ data scientist ads).
+        ``sectores``, ``empresas`` (companies ranked by data science ads) and
+        ``ofertas`` (data science ads, one table per level).
     """
     ads = enrichment.enrich(ads)
     if company_table is None:
@@ -754,9 +755,17 @@ def jooble_section(
         ("Fecha de publicación", [month_fig]),
     ]
 
-    # Table of the senior, lead and principal data scientist ads
-    ds = ads[ads["is_data_scientist"] & ads["seniority"].isin(["principal", "lead", "senior"])]
-    ds = ds.sort_values("updated", ascending=False)
+    # Rankings and lists: every data science / AI ad, whatever its level, since most titles
+    # do not state one
+    ds = ads[ads["role"].isin(analysis.DATA_SCIENCE_ROLES)].sort_values("updated", ascending=False)
+    ds_roles = " y ".join(analysis.DATA_SCIENCE_ROLES)
+    # Only the first synonym ("Lead"), so that the nine columns fit in one line
+    level_heads = "".join(
+        f"<th>{SENIORITY_NAMES[level].split(' / ')[0]}</th>" for level in SENIORITY_ORDER
+    )
+
+    def _level_cells(row: pd.Series) -> str:
+        return "".join(f"<td>{int(row[level])}</td>" for level in SENIORITY_ORDER)
 
     def _salary_cell(row: pd.Series) -> str:
         if pd.isna(row["salary"]):
@@ -767,86 +776,88 @@ def jooble_section(
     def _day(value: object) -> str:
         return "" if pd.isna(value) else pd.Timestamp(str(value)).strftime("%Y-%m-%d")
 
-    rows = "".join(
-        "<tr>"
-        f"<td>{_day(r['updated'])}</td>"
-        f"<td><a href='{html.escape(str(r['link']))}' target='_blank' rel='noopener'>"
-        f"{html.escape(str(r['title']))}</a></td>"
-        f"<td>{html.escape(str(r['company'] or ''))}</td>"
-        f"<td>{html.escape(SENIORITY_NAMES[str(r['seniority'])])}</td>"
-        f"<td>{html.escape(str(r['work_mode']))}</td>"
-        f"<td>{html.escape(', '.join(r['skills']))}</td>"
-        f"<td>{_salary_cell(r)}</td>"
-        "</tr>"
-        for _, r in ds.iterrows()
-    )
-    table = (
-        "<table><thead><tr><th>Fecha</th><th>Puesto</th><th>Empresa</th><th>Nivel</th>"
-        "<th>Modalidad</th><th>Skills</th><th>Salario</th></tr></thead><tbody>"
-        + rows
-        + "</tbody></table>"
-    )
+    def _level_table(level_ads: pd.DataFrame) -> str:
+        rows = "".join(
+            "<tr>"
+            f"<td class='day'>{_day(r['updated'])}</td>"
+            f"<td><a href='{html.escape(str(r['link']))}' target='_blank' rel='noopener'>"
+            f"{html.escape(str(r['title']))}</a></td>"
+            f"<td>{'' if pd.isna(r['company']) else html.escape(str(r['company']))}</td>"
+            f"<td>{html.escape(str(r['role']))}</td>"
+            f"<td>{html.escape(str(r['work_mode']))}</td>"
+            f"<td>{html.escape(', '.join(r['skills']))}</td>"
+            f"<td>{_salary_cell(r)}</td>"
+            "</tr>"
+            for _, r in level_ads.iterrows()
+        )
+        return (
+            "<table class='ads'><thead><tr><th>Fecha</th><th>Puesto</th><th>Empresa</th>"
+            "<th>Rol</th><th>Modalidad</th><th>Skills</th><th>Salario</th></tr></thead><tbody>"
+            + rows
+            + "</tbody></table>"
+        )
 
-    # Companies ranked by senior+ ads: a table, since the list grows with every download
-    senior_ads = ads[ads["seniority"].isin(["principal", "lead", "senior"])]
-    ranking = analysis.company_ranking(senior_ads)
+    # One table per level, all the ads in view; each can be folded
+    ads_tables = (
+        f"<p class='source'>Las {_fmt(len(ds))} ofertas de {ds_roles}, de la más reciente a la "
+        "más antigua dentro de cada nivel. «Desconocido»: ni el título ni el extracto dicen el "
+        "nivel. Pulsa en un nivel para plegarlo.</p>"
+    )
+    for level in SENIORITY_ORDER:
+        level_ads = ds[ds["seniority"] == level]
+        if not level_ads.empty:
+            ads_tables += (
+                f"<details class='level' open><summary>{SENIORITY_NAMES[level]} "
+                f"<span>{_fmt(len(level_ads))} ofertas</span></summary>"
+                f"{_level_table(level_ads)}</details>"
+            )
+
+    ranking = analysis.company_ranking(ds, SENIORITY_ORDER)
     company_rows = "".join(
         "<tr>"
         f"<td>{i}</td>"
-        f"<td>{html.escape(str(r['company']))}</td>"
+        f"<td title='{html.escape(str(r['company']))}'>{html.escape(str(r['company']))}</td>"
         f"<td>{html.escape(str(r['sector']))}</td>"
-        f"<td>{int(r['ads'])}</td>"
-        f"<td>{int(r['data_scientist'])}</td>"
-        f"<td>{int(r['lead_principal'])}</td>"
-        f"<td>{_day(r['last'])}</td>"
+        f"<td><b>{int(r['ads'])}</b></td>"
+        f"{_level_cells(r)}"
+        f"<td class='day'>{_day(r['last'])}</td>"
         "</tr>"
         for i, (_, r) in enumerate(ranking.iterrows(), start=1)
     )
     companies_table = (
-        "<p class='source'>"
-        + _fmt(len(ranking))
-        + " empresas con "
-        + _fmt(int(ranking["ads"].sum()))
-        + " ofertas senior, lead o principal (todos los roles de datos), de "
-        + _fmt(total)
-        + " ofertas. Se ven las 10 primeras; desliza para ver el resto.</p>"
+        f"<p class='source'>{_fmt(len(ranking))} empresas con {_fmt(int(ranking['ads'].sum()))} "
+        f"ofertas de {ds_roles}, de cualquier nivel (de {_fmt(len(ds))}; el resto no dice la "
+        "empresa). Se ven las 10 primeras; desliza para ver el resto.</p>"
         "<div class='tablewrap top10'><table><thead><tr><th>#</th><th>Empresa</th>"
-        "<th>Sector</th><th>Ofertas senior+</th><th>De data scientist</th>"
-        "<th>Lead o principal</th><th>Última publicación</th></tr></thead><tbody>"
+        f"<th>Sector</th><th>Ofertas</th>{level_heads}<th>Última</th></tr></thead><tbody>"
         + company_rows
         + "</tbody></table></div>"
     )
 
     # Sectors of those companies (from reference/companies.csv)
-    sectors = analysis.sector_ranking(
-        senior_ads.dropna(subset=["company"]),
-        last=companies.NOT_CLASSIFIED,
-    )
+    sectors = analysis.sector_ranking(ds, SENIORITY_ORDER, last=companies.NOT_CLASSIFIED)
     sector_rows = "".join(
         "<tr>"
         f"<td>{i}</td>"
         f"<td>{html.escape(str(r['sector']))}</td>"
         f"<td>{int(r['companies'])}</td>"
-        f"<td>{int(r['ads'])}</td>"
-        f"<td>{int(r['data_scientist'])}</td>"
-        f"<td>{int(r['lead_principal'])}</td>"
+        f"<td><b>{int(r['ads'])}</b></td>"
+        f"{_level_cells(r)}"
         "</tr>"
         for i, (_, r) in enumerate(sectors.iterrows(), start=1)
     )
     unclassified = sectors.loc[sectors["sector"] == companies.NOT_CLASSIFIED, "ads"].sum()
     sectors_table = (
-        "<p class='source'>Sector de la empresa que publica, para las mismas "
-        + _fmt(int(sectors["ads"].sum()))
-        + " ofertas senior, lead o principal; "
-        + _fmt(int(unclassified))
-        + " son de empresas sin clasificar. En <b>"
-        + companies.RECRUITER
-        + "</b> el sector es el de la consultora de selección, no el del cliente final. "
-        "Se clasifica con una lista de recruiters, la industria de la empresa en Wikidata y "
-        "palabras clave del nombre; se corrige a mano en <code>reference/companies.csv</code>."
-        "</p><div class='tablewrap top10'><table><thead><tr><th>#</th><th>Sector</th>"
-        "<th>Empresas</th><th>Ofertas senior+</th><th>De data scientist</th>"
-        "<th>Lead o principal</th></tr></thead><tbody>" + sector_rows + "</tbody></table></div>"
+        f"<p class='source'>Sector de la empresa que publica, en {_fmt(int(sectors['ads'].sum()))} "
+        f"ofertas de {ds_roles}, de cualquier nivel; {_fmt(int(unclassified))} son de empresas "
+        f"sin clasificar (última fila). En <b>{companies.RECRUITER}</b> el sector es el de la "
+        "consultora de selección, no el del cliente final. Se clasifica con una lista de "
+        "recruiters, la industria de la empresa en Wikidata y palabras clave del nombre; se "
+        "corrige a mano en <code>reference/companies.csv</code>.</p>"
+        "<div class='tablewrap top10'><table><thead><tr><th>#</th><th>Sector</th>"
+        f"<th>Empresas</th><th>Ofertas</th>{level_heads}</tr></thead><tbody>"
+        + sector_rows
+        + "</tbody></table></div>"
     )
 
     def pct(value: object) -> str:
@@ -854,7 +865,8 @@ def jooble_section(
 
     findings = [
         f"{_fmt(total)} ofertas de datos guardadas, {summary['data_scientist']} de data "
-        f"scientist ({len(ds)} senior, lead o principal).",
+        f"scientist. De ciencia de datos e IA ({ds_roles}) hay {_fmt(len(ds))}, y "
+        f"{_fmt(int((ds['seniority'] == enrichment.NOT_STATED).sum()))} no dicen el nivel.",
         f"Información disponible: skills en el {pct(summary['with_skills'])}, modalidad en el "
         f"{pct(summary['with_mode'])} y salario anual en el {pct(summary['with_salary'])} de "
         "las ofertas. «Sin dato» significa que el título y el extracto no lo mencionan, no que "
@@ -864,7 +876,7 @@ def jooble_section(
         f"{ads['updated'].max():%d-%m-%Y}. Los cruces ganarán fiabilidad con cada "
         "<code>invoke collect.daily</code>: mira siempre su n.",
     ]
-    tables = {"sectores": sectors_table, "empresas": companies_table, "ofertas": table}
+    tables = {"sectores": sectors_table, "empresas": companies_table, "ofertas": ads_tables}
     return blocks, findings, tables
 
 
@@ -891,8 +903,9 @@ def taxonomy_legend() -> str:
     return (
         "<p>Cada oferta solo trae título y un extracto de unas 270 letras. Las columnas se "
         "deducen buscando sinónimos (en inglés y en español, sin tildes ni mayúsculas) y se "
-        "unifican en un valor canónico. <b>Rol y nivel</b> salen solo del título; "
-        "<b>modalidad, skills y experiencia</b>, del título y el extracto. Si nada coincide, "
+        "unifican en un valor canónico. El <b>rol</b> sale solo del título; el "
+        "<b>nivel</b>, del título y, si no lo dice, del extracto (solo senior, medio y junior "
+        "junto al nombre del puesto); <b>modalidad, skills y experiencia</b>, del título y el extracto. Si nada coincide, "
         "el valor es «sin dato» (rol: «otros»). En rol, nivel y modalidad gana el primer "
         "valor de la tabla que coincida; una oferta puede tener varias skills.</p>"
         + table("Rol", rows(enrichment.ROLES))
@@ -941,6 +954,19 @@ th { color: #666666; font-weight: 600; position: sticky; top: 0; background: #ff
              border-radius: 8px; }
 /* Header plus ten rows; the rest scroll inside the table */
 .tablewrap.top10 { max-height: 310px; }
+/* One line per row, or fewer than ten would fit */
+.top10 th, .top10 td { white-space: nowrap; }
+.top10 td { max-width: 180px; overflow: hidden; text-overflow: ellipsis; }
+.day { white-space: nowrap; }
+.level { border: 1px solid rgba(11,11,11,0.10); border-radius: 8px; margin: 12px 0;
+         background: #fff; }
+.level summary { cursor: pointer; padding: 10px 12px; font-weight: 600; font-size: 16px; }
+.level summary span { color: #666666; font-weight: 400; font-size: 13px; margin-left: 6px; }
+/* Fixed widths so that the columns line up across the tables of each level */
+.ads { table-layout: fixed; }
+.ads th:nth-child(1) { width: 78px; } .ads th:nth-child(2) { width: 30%; }
+.ads th:nth-child(4) { width: 100px; } .ads th:nth-child(5) { width: 76px; }
+.ads td { overflow-wrap: anywhere; }
 @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
 """
 
@@ -1149,7 +1175,7 @@ def build_jooble_dashboard(
             *anchors,
             ("sectores", "Sectores"),
             ("empresas", "Empresas"),
-            ("ofertas", "Ofertas senior+"),
+            ("ofertas", "Ofertas por nivel"),
             ("leyenda", "Cómo se clasifica"),
         ],
     )
@@ -1170,17 +1196,14 @@ def build_jooble_dashboard(
         pairs = [(1, 2)] if len(figs) == 3 and title.startswith("Perfil") else []
         page.charts(figs, pairs=pairs)
     page.add(
-        "<h2 id='sectores'>Sectores con más ofertas senior, lead y principal</h2>"
+        "<h2 id='sectores'>Sectores con más ofertas de ciencia de datos e IA</h2>"
         + tables["sectores"]
     )
     page.add(
-        "<h2 id='empresas'>Empresas con más ofertas senior, lead y principal</h2>"
+        "<h2 id='empresas'>Empresas con más ofertas de ciencia de datos e IA</h2>"
         + tables["empresas"]
     )
-    page.add(
-        "<h2 id='ofertas'>Ofertas senior, lead y principal de data scientist</h2>"
-        f"<div class='tablewrap'>{tables['ofertas']}</div>"
-    )
+    page.add("<h2 id='ofertas'>Ofertas de ciencia de datos e IA por nivel</h2>" + tables["ofertas"])
     page.add(f"<h2 id='leyenda'>Cómo se clasifican las ofertas</h2>{taxonomy_legend()}")
     return _write(page, path)
 

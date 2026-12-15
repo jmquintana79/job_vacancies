@@ -98,6 +98,12 @@ SENIORITIES: tuple[Term, ...] = (
         r"\b(lead|leader|head|jef[ea]|lider|manager|director|responsable)\b",
         "lead, head of, manager, director, jefe/a, líder, responsable",
     ),
+    # Before senior, which "semi senior" also contains
+    Term(
+        "medio",
+        r"\b(semi.?senior|ssr|mid|mid.?level|mid.?senior|intermediate)\b",
+        "mid-level, semi senior, ssr",
+    ),
     Term(
         "senior",
         r"\b(senior|sr\.?|expert|expert[oa]|especialista|specialist)(\b|$)",
@@ -109,6 +115,22 @@ SENIORITIES: tuple[Term, ...] = (
         "junior, jr., trainee, becario/a, prácticas, intern",
     ),
 )
+
+# Level in the snippet, only for ads whose title has none. It must be next to the word for the
+# job ("buscamos un data engineer senior", "a senior data engineer"): "results to senior
+# management" says nothing about the level. Lead and principal are left out because there they
+# usually mean something else ("you will lead", "funciones principales").
+_JOB = (
+    r"(?:data|datos|engineers?|ingenier[oa]|scientists?|cientific[oa]|analyst|analista|architect"
+    r"|arquitect[oa]|developer|desarrollador[a]?|consultant|consultora?|perfil|python|ml|ai|ia)"
+)
+_SNIPPET_LEVELS: tuple[tuple[str, str], ...] = (
+    ("medio", r"(?:semi.?senior|mid.?level)"),
+    ("senior", r"(?<!semi )(?<!semi-)senior"),
+    ("junior", r"junior"),
+)
+# Ads for several openings at once ("todos los puestos de junior data scientist")
+_SEVERAL_JOBS = re.compile(r"\b(puestos|posiciones|vacantes|positions|openings)\b")
 
 # Hybrid first: "híbrido con 2 días de teletrabajo" is hybrid, not remote
 WORK_MODES: tuple[Term, ...] = (
@@ -253,6 +275,26 @@ def first_match(terms: tuple[Term, ...], text: str) -> str:
     return NOT_STATED
 
 
+def snippet_seniority(text: str) -> str:
+    """Return the level that the snippet gives to the job offered.
+
+    Args:
+        text: Normalized snippet (see ``normalize_text``).
+
+    Returns:
+        ``medio``, ``senior`` or ``junior``, or ``NOT_STATED`` when the snippet has none, has
+        several or lists several openings.
+    """
+    found = {
+        name
+        for name, level in _SNIPPET_LEVELS
+        if re.search(rf"\b{level}\b(?:\s+\w+)?\s+{_JOB}\b|\b{_JOB}(?:\s+\w+)?\s+{level}\b", text)
+    }
+    if len(found) != 1 or _SEVERAL_JOBS.search(text):
+        return NOT_STATED
+    return found.pop()
+
+
 def find_skills(text: str) -> list[str]:
     """Return every skill mentioned in the text, in dictionary order.
 
@@ -362,10 +404,12 @@ def enrich(ads: pd.DataFrame) -> pd.DataFrame:
     """
     out = ads.copy()
     titles = out["title"].fillna("").astype(str).map(normalize_text)
-    texts = titles + " " + out["snippet"].fillna("").astype(str).map(normalize_text)
-    # Role and seniority come from the title only: the snippet often names other roles
+    snippets = out["snippet"].fillna("").astype(str).map(normalize_text)
+    texts = titles + " " + snippets
+    # The role comes from the title only: the snippet often names other roles
     out["role"] = titles.map(lambda t: first_match(ROLES, t)).replace(NOT_STATED, OTHER_ROLE)
-    out["seniority"] = titles.map(lambda t: first_match(SENIORITIES, t))
+    seniority = titles.map(lambda t: first_match(SENIORITIES, t))
+    out["seniority"] = seniority.where(seniority != NOT_STATED, snippets.map(snippet_seniority))
     out["work_mode"] = texts.map(lambda t: first_match(WORK_MODES, t))
     out["skills"] = texts.map(find_skills)
     out["experience_years"] = texts.map(experience_years)

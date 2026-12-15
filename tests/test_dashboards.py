@@ -1,3 +1,4 @@
+import re
 from datetime import date
 from pathlib import Path
 
@@ -113,3 +114,11 @@ def test_jooble_dashboard_with_sectors(tmp_path: Path) -> None:
     assert "id='sectores'" in page
     assert "<th>Sector</th>" in page
     assert "Sector vs salario" in page
+
+
+def test_jooble_dashboard_lists_every_level(tmp_path: Path) -> None:
+    ads = _jooble()
+    ads.loc[0, "title"] = "Data Scientist"  # no level anywhere
+    page = dashboards.build_jooble_dashboard(ads, tmp_path / "j.html").read_text("utf-8")
+    levels = re.findall(r"<summary>(.+?) <span>(\d+) ofertas", page)
+    assert levels == [("Lead / Head / Manager", "4"), ("Senior", "3"), ("Desconocido", "1")]

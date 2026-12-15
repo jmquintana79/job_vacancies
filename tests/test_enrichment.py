@@ -105,3 +105,24 @@ def test_enrich_salary_columns() -> None:
     assert row["salary_annual"] == 45000
     assert row["salary_band"] == "40-50k"
     assert row["work_mode"] == "remoto"
+
+
+@pytest.mark.parametrize(
+    ("title", "snippet", "level"),
+    [
+        ("Data Engineer", "Buscamos un/a Data Engineer Senior con experiencia", "senior"),
+        ("Data Engineer", "incorporar un/a senior data engineer", "senior"),
+        ("Data Engineer", "seeking a mid-level big data developer", "medio"),
+        ("Data Engineer", "busqueda de un junior data engineer", "junior"),
+        ("Data Engineer", "perfil semi senior data", "medio"),
+        ("Data Engineer", "communicating results to senior management", "sin dato"),
+        ("Data Engineer", "you will lead the data team; funciones principales", "sin dato"),
+        ("Data Engineer", "todos los puestos de junior data scientist", "sin dato"),
+        ("Data Engineer", "senior data engineer o junior data engineer", "sin dato"),
+        ("Lead Data Engineer", "apoyo a un junior data engineer", "lead"),
+        ("Data Scientist Semi Senior", "", "medio"),
+    ],
+)
+def test_seniority_falls_back_to_snippet(title: str, snippet: str, level: str) -> None:
+    ads = pd.DataFrame({"title": [title], "snippet": [snippet], "salary": [None]})
+    assert e.enrich(ads)["seniority"].iloc[0] == level

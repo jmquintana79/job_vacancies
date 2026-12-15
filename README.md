@@ -55,10 +55,12 @@ Se genera con `invoke collect.daily`, con todas las ofertas guardadas:
   banda salarial.
 - **Más cruces**: salario por rol y por sector de la empresa, y experiencia pedida por nivel.
 - **Fecha de publicación**: ofertas por mes.
-- **Sectores**: tabla de sectores de las empresas que publican ofertas senior, lead o principal
-  (ver [Sector de las empresas](#sector-de-las-empresas)).
-- **Empresas**: tabla de empresas, con su sector, ordenada por número de ofertas senior, lead o principal, con cuántas son de data scientist y cuántas de lead o principal; se ven las 10 primeras y el resto con scroll.
-- **Tabla** de ofertas senior, lead y principal de data scientist, con enlace, modalidad, skills y
+- **Sectores** y **Empresas**: tablas ordenadas por número de ofertas de ciencia de datos e IA
+  (roles data scientist y ML/AI engineer) de cualquier nivel, desglosadas por nivel, incluido
+  «Desconocido». Se ven las 10 primeras filas y el resto con scroll (ver
+  [Sector de las empresas](#sector-de-las-empresas)).
+- **Ofertas por nivel**: todas las ofertas de ciencia de datos e IA, una tabla plegable por nivel
+  (principal, lead, senior, medio, junior y desconocido), con enlace, rol, modalidad, skills y
   salario.
 - **Leyenda** con la taxonomía usada para clasificar las ofertas.
 
@@ -96,7 +98,7 @@ partir de ellos.
 | Columna | Valores | De dónde sale |
 | --- | --- | --- |
 | `role` | data scientist, ML/AI engineer, data engineer, data architect, BI, data analyst, otros | Título |
-| `seniority` | principal, lead, senior, junior, sin dato | Título |
+| `seniority` | principal, lead, senior, medio, junior, sin dato | Título; si no lo dice, extracto (solo senior, medio y junior junto al nombre del puesto) |
 | `work_mode` | híbrido, remoto, presencial, sin dato | Título y extracto |
 | `skills` | Lista de unas 27 skills por familia: lenguajes, ML / IA, ingeniería de datos, cloud, BI, MLOps, idiomas | Título y extracto |
 | `experience_years`, `experience_band` | Años mínimos pedidos; 0-2, 3-5, 6+ años | Título y extracto |
@@ -222,6 +224,7 @@ invoke dev.test --slow      # incluye las descargas reales
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 0.4.0 | 2026-12-15 | Dashboard de Jooble: sectores y empresas con las ofertas de ciencia de datos e IA de cualquier nivel, desglosadas por nivel, y todas las ofertas en una tabla por nivel; el nivel se busca también en el extracto y se añade «medio» |
 | 0.3.1 | 2026-12-14 | Dashboard de Jooble: cruce sector vs salario |
 | 0.3.0 | 2026-12-14 | Sector de las empresas: nombres unificados (`rapidfuzz`) y sector por lista de recruiters, Wikidata y palabras clave en `reference/companies.csv`; tabla de sectores y columna Sector en el dashboard de Jooble; `invoke collect.companies` |
 | 0.2.3 | 2026-12-14 | Dashboard de Jooble: tabla de empresas por ofertas senior, lead o principal (10 visibles y el resto con scroll) en lugar de la gráfica |
