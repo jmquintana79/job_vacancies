@@ -27,7 +27,7 @@ from typing import Any
 import pandas as pd
 import requests
 
-from job_vacancies import settings
+from job_vacancies import remote, settings
 from job_vacancies.config import source_dir
 from job_vacancies.storage import load_snapshots, save_table, snapshot_path
 
@@ -64,6 +64,11 @@ DEFAULT_LOCATION = "Comunidad de Madrid"
 
 # "data scientist" already covers the senior, lead and principal roles and the Spanish title
 DEFAULT_QUERIES: tuple[str, ...] = ("data scientist",)
+
+# Second search: remote jobs in the rest of Spain. Jooble has no remote filter, so the word goes in
+# the keywords and most of the ads found are discarded (see ``remote``)
+REMOTE_QUERIES: tuple[str, ...] = ("data scientist remoto", "data scientist remote")
+REMOTE_PAGES = 5  # per query: 10 requests at most
 
 # Days re-requested before the last run: ``datecreatedfrom`` works by day and an ad can be
 # indexed a little after its publication date; the repeated ads are removed by id
@@ -247,12 +252,21 @@ def _last_run(folder: Path) -> datetime | None:
     return datetime.fromisoformat(json.loads(path.read_text())["last_run"])
 
 
+def _date_from(saved: pd.DataFrame, location: str) -> date | None:
+    """First day to search in a location: just before its last saved ads, or no limit."""
+    if saved.empty:
+        return None
+    dates = saved.loc[saved["query_location"] == location, "date"]
+    return None if dates.empty else dates.max().date() - timedelta(days=OVERLAP_DAYS)
+
+
 def collect_daily(
     location: str = DEFAULT_LOCATION,
     queries: tuple[str, ...] = DEFAULT_QUERIES,
     max_ads: int = MAX_ADS,
     full: bool = False,
     force: bool = False,
+    include_remote: bool = True,
     day: date | None = None,
     folder: Path | None = None,
     now: datetime | None = None,
@@ -262,6 +276,9 @@ def collect_daily(
     Asks only for the ads published since the day of the last saved snapshot (minus
     ``OVERLAP_DAYS``), drops the ads already saved in any snapshot and keeps the ``max_ads``
     most recent. Running it twice the same day adds the new ads to that day's snapshot.
+
+    Then it searches the whole of Spain (``REMOTE_QUERIES``) and adds only the ads from outside
+    Madrid that can be done remotely; ``query_location`` tells them apart.
 
     Safety checks, each one with a message in the terminal instead of an error:
 
@@ -276,6 +293,7 @@ def collect_daily(
         max_ads: Most recent new ads kept.
         full: Ignore the previous snapshots' dates and search every published ad.
         force: Run even if the previous run was moments ago.
+        include_remote: Also search the remote jobs of the rest of Spain.
         day: Date of the snapshot (default: today).
         folder: Root folder of the data (default: ``data/raw/jooble``); the snapshots go in
             its ``ads`` subfolder.
@@ -288,9 +306,11 @@ def collect_daily(
         ValueError: If the run could exceed ``MAX_DAILY_REQUESTS``.
     """
     pages = math.ceil(max_ads / PAGE_SIZE)
-    if len(queries) * pages > MAX_DAILY_REQUESTS:
+    remote_requests = len(REMOTE_QUERIES) * REMOTE_PAGES if include_remote else 0
+    if len(queries) * pages + remote_requests > MAX_DAILY_REQUESTS:
         raise ValueError(
-            f"{len(queries)} queries x {pages} pages exceeds {MAX_DAILY_REQUESTS} requests"
+            f"{len(queries)} queries x {pages} pages + {remote_requests} of the remote search "
+            f"exceeds {MAX_DAILY_REQUESTS} requests"
         )
     folder = folder or source_dir(SOURCE)
     day = day or date.today()
@@ -318,18 +338,21 @@ def collect_daily(
     snapshots = folder / "ads"
     saved = load_snapshots(snapshots)
     seen: set[str] = set(saved["id"]) if not saved.empty else set()
-    date_from = None
-    if not saved.empty and not full:
-        date_from = saved["date"].max().date() - timedelta(days=OVERLAP_DAYS)
-    logger.info("%d ads already saved; searching from %s", len(seen), date_from or "the start")
+    logger.info("%d ads already saved", len(seen))
 
+    searches = [(keywords, location, pages) for keywords in queries]
+    if include_remote:
+        # After Madrid, so that it is the one left out if the quota runs out
+        searches += [(keywords, remote.SPAIN, REMOTE_PAGES) for keywords in REMOTE_QUERIES]
     frames = []
     problems = []
-    for keywords in queries:
-        ads, stopped = search(keywords, location, date_from, pages, quota)
+    for keywords, place, max_pages in searches:
+        date_from = None if full else _date_from(saved, place)
+        logger.info("Searching %r in %s from %s", keywords, place, date_from or "the start")
+        ads, stopped = search(keywords, place, date_from, max_pages, quota)
         ads["query_keywords"] = keywords
-        ads["query_location"] = location
-        frames.append(ads)
+        ads["query_location"] = place
+        frames.append(remote.add_area(ads).drop(columns="area") if place == remote.SPAIN else ads)
         if stopped:
             problems.append(stopped)
             break
@@ -340,8 +363,13 @@ def collect_daily(
     # An ad found by several queries is kept once, with the first query that found it
     found = pd.concat(frames, ignore_index=True).drop_duplicates("id")
     new = found[~found["id"].isin(seen)]
-    new = new.sort_values("updated", ascending=False, na_position="last").head(max_ads)
-    logger.info("%d ads found, %d new", len(found), len(new))
+    new = new.sort_values("updated", ascending=False, na_position="last")
+    from_spain = new["query_location"] == remote.SPAIN
+    new = pd.concat([new[~from_spain].head(max_ads), new[from_spain]])
+    logger.info(
+        "%d ads found, %d new (%d remote from outside Madrid)",
+        len(found), len(new), int(from_spain.sum()),
+    )  # fmt: skip
     if problems:
         logger.warning("Jooble run incomplete (%s); the next run will catch up", problems[0])
     if new.empty:

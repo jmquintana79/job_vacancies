@@ -53,7 +53,14 @@ Se genera con `invoke collect.daily`, con todas las ofertas guardadas:
 - **Perfil**: ofertas por rol, modalidad y skills más pedidas.
 - **Cruces principales**: rol vs skills, seniority vs skills, skills vs salario y modalidad vs
   banda salarial.
-- **Más cruces**: salario por rol y por sector de la empresa, y experiencia pedida por nivel.
+- **Más cruces**: salario por rol y por sector de la empresa. Salen todos los roles y sectores con
+  ofertas, y sin salarios la fila queda vacía.
+
+  En todas las gráficas de salario, la línea va de la mediana de los salarios mínimos a la de los
+  máximos, y el punto es la mediana de los puntos medios (una oferta con un solo importe cuenta
+  igual en las tres). Con menos de 10 salarios la fila sale en gris y con el punto hueco («muestra
+  baja»); con menos de 3 solo se ve el punto, y en la de skills no aparece. No se usan los salarios
+  por día u hora ni en otra moneda.
 - **Fecha de publicación**: ofertas por mes.
 - **Sectores** y **Empresas**: tablas ordenadas por número de ofertas de ciencia de datos, IA
   y análisis (roles data scientist, ML/AI engineer y data analyst) de cualquier nivel, desglosadas por nivel, incluido
@@ -61,8 +68,8 @@ Se genera con `invoke collect.daily`, con todas las ofertas guardadas:
   [Sector de las empresas](#sector-de-las-empresas)). Encima de la tabla de sectores, una gráfica
   de barras con las ofertas de cada uno (sin las de empresas sin clasificar).
 - **Ofertas por nivel**: todas las ofertas de esos roles, una tabla plegable por nivel
-  (principal, lead, senior, medio, junior y desconocido), con enlace, empresa, sector, rol,
-  skills y salario. Se ven las 10 más recientes de cada nivel y el resto con scroll.
+  (principal, lead, senior, medio, junior y desconocido), con enlace, empresa, sector,
+  ubicación (Madrid o remoto de España), rol, skills y salario. Se ven las 10 más recientes de cada nivel y el resto con scroll.
 - **Filtros**: el ▾ de cada cabecera de esas tablas abre la lista de valores de la columna, con
   casillas y buscador. Los filtros de varias columnas se combinan, afectan solo a su tabla (no a
   las gráficas) y se pierden al recargar la página. Una oferta con varias skills aparece si tiene
@@ -82,7 +89,7 @@ incrustadas, y no están confirmadas sus condiciones para republicarlas.
 | [Indeed Hiring Lab](https://github.com/hiring-lab/job_postings_tracker) | Índice diario de ofertas publicadas (1-feb-2020 = 100), total y nuevas | España (sin sectores) | Valor diario; el fichero se actualiza cada semana | No |
 | [Eurostat `jvs_q_nace2`](https://ec.europa.eu/eurostat/databrowser/view/jvs_q_nace2/default/table) | Vacantes, puestos ocupados y tasa de vacantes por sector NACE, desde 2001 | España | Trimestral; para España va con retraso (último dato 2025-T4 en dic-2026) | No |
 | [INE ETCL](https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736045053&menu=resultados&idp=1254735976596) | Vacantes por comunidad autónoma (tabla 6064) y por sector (6048), desde 2013-T3 | Comunidades y España | Trimestral, unos 2,5 meses después del cierre del trimestre | No |
-| [Jooble API](https://jooble.org/api/about) | Ofertas una a una: título, empresa, ubicación, fecha, salario (si lo hay), tipo de jornada, portal de origen, enlace y extracto de ~270 caracteres | Comunidad de Madrid, búsqueda "data scientist" | Cuando se lance `collect.daily` (incremental) | Sí: gratis, 100 peticiones/día, una clave por país |
+| [Jooble API](https://jooble.org/api/about) | Ofertas una a una: título, empresa, ubicación, fecha, salario (si lo hay), tipo de jornada, portal de origen, enlace y extracto de ~270 caracteres | Comunidad de Madrid, búsqueda "data scientist", y remotas del resto de España | Cuando se lance `collect.daily` (incremental) | Sí: gratis, 100 peticiones/día, una clave por país |
 
 Notas:
 
@@ -202,6 +209,23 @@ Cada ejecución pide solo las ofertas publicadas desde el último snapshot (filt
 hace falta lanzarla todos los días: si pasan varios, recoge todo lo publicado desde entonces. Los
 snapshots se leen juntos con `job_vacancies.storage.load_snapshots`.
 
+### Ofertas remotas del resto de España
+
+Después de Madrid, `collect.daily` busca "data scientist remoto" y "data scientist remote" en toda
+España (10 peticiones como máximo) y guarda solo las ofertas de fuera de Madrid que se puedan hacer
+en remoto. Jooble no tiene un filtro para eso, así que se deduce del título, el extracto y la
+ubicación con las reglas de [`remote.py`](src/job_vacancies/remote.py):
+
+| Ubicación en las tablas | Cuándo |
+| --- | --- |
+| Remoto España | El puesto es remoto, o la ubicación es «España» o «Teletrabajo» |
+| Remoto España (con visitas) | Menciona ir a la oficina de vez en cuando |
+| Remoto España (sin confirmar) | Es de una ciudad y solo cita el remoto de pasada, a menudo como beneficio |
+| No se guarda | Híbrido, unos días de remoto por semana o remoto solo desde otro país |
+
+Estas ofertas solo salen en las tablas de ofertas por nivel. Las gráficas y las tablas de sectores y
+empresas describen el mercado de Madrid, y una muestra filtrada de remotas las sesgaría.
+
 ### Comprobaciones de seguridad
 
 Ninguna de las dos recogidas se cae por un fallo de red o de cuota: avisan por terminal y siguen.
@@ -233,6 +257,7 @@ Opcional: `JOB_VACANCIES_DATA_DIR` en el entorno para guardar los datos en otro 
 src/job_vacancies/
     config/          rutas del proyecto (data/, dashboards/)
     sources/         un módulo por fuente: indeed, eurostat, ine, jooble
+    remote.py        qué ofertas de fuera de Madrid son remotas
     enrichment.py    diccionarios y columnas derivadas del texto de las ofertas
     skills.py        diccionario de skills (reference/skills.csv) y sugerencias
     companies.py     nombres de empresa unificados y su sector
@@ -268,6 +293,7 @@ invoke dev.test --slow      # incluye las descargas reales
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 0.8.0 | 2026-12-15 | `collect.daily` busca también ofertas remotas del resto de España (hasta 10 peticiones más), que salen en las tablas de ofertas con la columna «Ubicación»; gráficas de salario con mínimo, punto medio y máximo, todos los roles y sectores y marca de muestra baja; se quita «Experiencia pedida por nivel» |
 | 0.7.0 | 2026-12-15 | Dashboard de Jooble: los data analyst cuentan en sectores, empresas y ofertas por nivel, y ese rol deja fuera a analistas programadores, funcionales, de sistemas y de reporting financiero; sector «Defensa y aeroespacial» |
 | 0.6.0 | 2026-12-15 | Dashboard de Jooble: filtros en las cabeceras de las tablas (casillas, buscador y combinación entre columnas), columna Sector en lugar de Modalidad en las ofertas por nivel y gráfica de ofertas por sector |
 | 0.5.0 | 2026-12-15 | Skills en `reference/skills.csv` y sectores por palabra clave en `reference/sector_keywords.csv`, ampliables con `invoke skills.add / list / suggest` e `invoke sectors.add / list / suggest`; familia de skills «Dominio» y skill «Ciberseguridad» |

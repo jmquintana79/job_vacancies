@@ -14,7 +14,7 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-from job_vacancies import analysis, companies, enrichment, skills
+from job_vacancies import analysis, companies, enrichment, remote, skills
 from job_vacancies.config import DASHBOARDS_DIR, source_dir
 from job_vacancies.storage import load_snapshots
 from job_vacancies.visualization import table_filters
@@ -32,6 +32,7 @@ ORANGE = "#f47230"
 RED = "#ec4647"
 GRAY = "#c2c2c2"
 GRAY_LIGHT = "#e7e7e7"
+GRAY_DARK = "#8c8c8c"
 INK = "#191919"
 INK_2 = "#666666"
 
@@ -582,36 +583,64 @@ def _share_heatmap(
     return fig
 
 
-def _salary_ranges(
-    stats: pd.DataFrame, title: str, labels: dict[str, str] | None = None
-) -> go.Figure:
-    """Median yearly salary with its interquartile range, one row per group."""
-    labels = labels or {}
-    names = [f"{labels.get(g, g)} (n={n})" for g, n in zip(stats["group"], stats["n"], strict=True)]
-    fig = go.Figure(
-        go.Scatter(
-            x=stats["median"],
-            y=names,
-            mode="markers",
-            marker={"color": BLUE, "size": 10},
-            error_x={
-                "type": "data",
-                "symmetric": False,
-                "array": stats["q3"] - stats["median"],
-                "arrayminus": stats["median"] - stats["q1"],
-                "color": BLUE_LIGHT,
-                "thickness": 6,
-                "width": 0,
-            },
-            customdata=stats[["q1", "q3"]].to_numpy(),
-            hovertemplate=(
-                "%{y}<br>Mediana: %{x:,.0f} €<br>P25-P75: %{customdata[0]:,.0f} - "
-                "%{customdata[1]:,.0f} €<extra></extra>"
-            ),
+def _salary_spans(stats: pd.DataFrame, title: str) -> go.Figure:
+    """Line from the typical minimum to the typical maximum salary, with a dot at the midpoint.
+
+    One row per group: without the line when there are very few salaries, and empty when there
+    are none. The groups with a low sample are gray and hollow, and say so in the legend.
+    """
+    names = [f"{g} (n={n})" for g, n in zip(stats["group"], stats["n"], strict=True)]
+    rows = stats.assign(name=names)
+    low_sample = rows["n"] < analysis.LOW_SAMPLE_ADS
+    limit = analysis.LOW_SAMPLE_ADS
+    fig = go.Figure()
+    for mask, legend, dot, line, symbol in (
+        (~low_sample, f"{limit} salarios o más", BLUE, BLUE_LIGHT, "circle"),
+        (low_sample, f"Muestra baja (menos de {limit})", GRAY_DARK, GRAY, "circle-open"),
+    ):
+        part = rows[mask & rows["median"].notna()]
+        details = [
+            "muy pocos salarios: solo el punto medio"
+            if pd.isna(r["low"])
+            else f"Mínimo: {_fmt(r['low'])} €<br>Máximo: {_fmt(r['high'])} €"
+            for _, r in part.iterrows()
+        ]
+        fig.add_trace(
+            go.Scatter(
+                x=part["median"],
+                y=part["name"],
+                mode="markers",
+                name=legend,
+                showlegend=True,
+                marker={
+                    "color": dot,
+                    "size": 10,
+                    "symbol": symbol,
+                    "line": {"width": 2, "color": dot},
+                },
+                error_x={
+                    "type": "data",
+                    "symmetric": False,
+                    "array": part["high"] - part["median"],
+                    "arrayminus": part["median"] - part["low"],
+                    "color": line,
+                    "thickness": 6,
+                    "width": 0,
+                },
+                customdata=details,
+                hovertemplate=("%{y}<br>Punto medio: %{x:,.0f} €<br>%{customdata}<extra></extra>"),
+            )
         )
+    _layout(fig, title, max(280, 32 * len(stats) + 170))
+    fig.update_layout(
+        margin={"t": 70},
+        legend={"orientation": "h", "y": 1, "yanchor": "bottom", "x": 1, "xanchor": "right"},
     )
-    _layout(fig, title, max(260, 32 * len(stats) + 130))
-    fig.update_layout(margin={"t": 70})
+    # Explicit rows, so that the groups without salaries keep theirs
+    fig.update_yaxes(
+        type="category", categoryorder="array", categoryarray=names,
+        range=[-0.5, len(names) - 0.5], dtick=1,
+    )  # fmt: skip
     fig.update_xaxes(
         title_text="Salario bruto anual (€)", showgrid=True, gridcolor=GRAY_LIGHT, tickformat=",.0f"
     )
@@ -666,7 +695,10 @@ def jooble_section(
     ads = enrichment.enrich(ads)
     if company_table is None:
         company_table = pd.DataFrame(columns=companies.COLUMNS)
-    ads = companies.add_sector(ads, company_table)
+    every_ad = remote.add_area(companies.add_sector(ads, company_table))
+    # The charts and rankings describe the market of Madrid; the remote ads of the rest of Spain
+    # are a filtered sample and would bias them, so they only go in the lists of ads
+    ads = every_ad[every_ad["area"] == remote.MADRID]
     summary = analysis.jooble_summary(ads)
     total = len(ads)
 
@@ -717,11 +749,11 @@ def jooble_section(
         ),
         SENIORITY_NAMES,
     )
-    stats, used = analysis.salary_stats(ads, "skills", explode=True)
-    skill_salary = _salary_ranges(
+    stats, used = analysis.salary_spans(ads, "skills")
+    skill_salary = _salary_spans(
         stats,
         _counter(
-            "Skills vs salario: mediana y rango P25-P75",
+            "Skills vs salario: mínimo, punto medio y máximo (medianas)",
             used,
             total,
             f"con salario anual y alguna skill; skills con {analysis.MIN_SALARY_ADS}+ " "salarios",
@@ -740,37 +772,29 @@ def jooble_section(
         ),
     )
 
-    # Extra crosses for a Lead / Principal search
-    stats, used = analysis.salary_stats(ads, "role")
-    role_salary = _salary_ranges(
+    # Extra crosses for a Lead / Principal search: every group, so that the gaps are visible
+    few = f"con menos de {analysis.MIN_SALARY_ADS}, solo el punto"
+    stats, used = analysis.salary_spans(ads, "role", ROLE_ORDER)
+    role_salary = _salary_spans(
         stats,
-        _counter("Rol vs salario", used, total, "con salario"),
+        _counter(
+            "Rol vs salario: mínimo, punto medio y máximo (medianas)",
+            used,
+            total,
+            f"con salario; {few}",
+        ),
     )
     # Unclassified companies are not a sector: leave them out of the comparison
     classified = ads[ads["sector"] != companies.NOT_CLASSIFIED]
-    stats, used = analysis.salary_stats(classified, "sector")
-    sector_salary = _salary_ranges(
+    stats, used = analysis.salary_spans(classified, "sector", sorted(classified["sector"].unique()))
+    sector_salary = _salary_spans(
         stats,
         _counter(
-            "Sector vs salario",
+            "Sector vs salario: mínimo, punto medio y máximo (medianas)",
             used,
             total,
-            f"con salario y empresa clasificada; sectores con {analysis.MIN_SALARY_ADS}+ salarios",
+            f"con salario y empresa clasificada; {few}",
         ),
-    )
-    exp_bands = [label for label, _ in enrichment.EXPERIENCE_BANDS]
-    share, used = analysis.band_distribution(ads, "seniority", "experience_band", exp_bands)
-    share = share.reindex([s for s in SENIORITY_ORDER if s in share.index])
-    seniority_experience = _band_bars(
-        share,
-        exp_bands,
-        _counter(
-            "Experiencia pedida por nivel",
-            used,
-            total,
-            "con nivel en el título y años de experiencia en el texto",
-        ),
-        SENIORITY_NAMES,
     )
     month = ads.dropna(subset=["updated"]).groupby(ads["updated"].dt.to_period("M")).size()
     month_fig = go.Figure(
@@ -788,8 +812,8 @@ def jooble_section(
         ("Perfil de las ofertas", [role_fig, mode_fig, top_fig]),
         ("Cruces principales", [role_skills, seniority_skills, skill_salary, mode_salary]),
         (
-            "Más cruces: salario y experiencia",
-            [role_salary, sector_salary, seniority_experience],
+            "Más cruces: salario",
+            [role_salary, sector_salary],
         ),
         ("Fecha de publicación", [month_fig]),
     ]
@@ -830,6 +854,8 @@ def jooble_section(
             f"{html.escape(str(r['title']))}</a></td>"
             f"<td>{'' if pd.isna(r['company']) else html.escape(str(r['company']))}</td>"
             f"<td>{'' if pd.isna(r['company']) else html.escape(str(r['sector']))}</td>"
+            f"<td title='{'' if pd.isna(r['location']) else html.escape(str(r['location']))}'>"
+            f"{html.escape(str(r['area']))}</td>"
             f"<td>{html.escape(str(r['role']))}</td>"
             f"<td data-v='{html.escape('|'.join(r['skills']))}'>"
             f"{html.escape(', '.join(r['skills']))}</td>"
@@ -839,21 +865,28 @@ def jooble_section(
         )
         return (
             "<table class='ads'><thead><tr><th>Fecha</th><th>Puesto</th><th>Empresa</th>"
-            "<th>Sector</th><th>Rol</th><th>Skills</th><th>Salario</th></tr></thead><tbody>"
+            "<th>Sector</th><th>Ubicación</th><th>Rol</th><th>Skills</th><th>Salario</th></tr></thead><tbody>"
             + rows
             + "</tbody></table>"
         )
 
+    listed = every_ad[every_ad["role"].isin(analysis.DATA_SCIENCE_ROLES)].sort_values(
+        "updated", ascending=False
+    )
     # One table per level, ten ads in view and the rest scrolling; each can be folded
     ads_tables = (
-        f"<p class='source'>Las {_fmt(len(ds))} ofertas de {ds_roles}, de la más reciente a la "
+        f"<p class='source'>Las {_fmt(len(listed))} ofertas de {ds_roles}: {_fmt(len(ds))} de "
+        f"Madrid y {_fmt(len(listed) - len(ds))} remotas del resto de España, que solo aparecen "
+        "aquí, no en las gráficas ni en las otras tablas. En la columna Ubicación, «con visitas» "
+        "es que el texto menciona ir a la oficina de vez en cuando, y «sin confirmar», que la "
+        "oferta es de una ciudad y solo cita el remoto de pasada. Van de la más reciente a la "
         "más antigua dentro de cada nivel. «Desconocido»: ni el título ni el extracto dicen el "
         "nivel. Se ven las 10 primeras de cada nivel; desliza para ver el resto. Pulsa en un "
         "nivel para plegarlo y en ▾ para filtrar por una columna (el salario, por banda). Cada "
         "filtro afecta solo a su tabla.</p>"
     )
     for level in SENIORITY_ORDER:
-        level_ads = ds[ds["seniority"] == level]
+        level_ads = listed[listed["seniority"] == level]
         if not level_ads.empty:
             ads_tables += (
                 f"<details class='level' open><summary>{SENIORITY_NAMES[level]} "
@@ -914,7 +947,7 @@ def jooble_section(
         return _fmt(int(str(value)) / total * 100, 0) + " %"
 
     findings = [
-        f"{_fmt(total)} ofertas de datos guardadas, {summary['data_scientist']} de data "
+        f"{_fmt(total)} ofertas de datos guardadas de Madrid, {summary['data_scientist']} de data "
         f"scientist. De ciencia de datos, IA y análisis ({ds_roles}) hay {_fmt(len(ds))}, y "
         f"{_fmt(int((ds['seniority'] == enrichment.NOT_STATED).sum()))} no dicen el nivel.",
         f"Información disponible: skills en el {pct(summary['with_skills'])}, modalidad en el "
@@ -1022,8 +1055,8 @@ th { color: #666666; font-weight: 600; position: sticky; top: 0; background: #ff
 .level summary span { color: #666666; font-weight: 400; font-size: 13px; margin-left: 6px; }
 /* Fixed widths so that the columns line up across the tables of each level */
 .ads { table-layout: fixed; }
-.ads th:nth-child(1) { width: 78px; } .ads th:nth-child(2) { width: 30%; }
-.ads th:nth-child(5) { width: 100px; }
+.ads th:nth-child(1) { width: 78px; } .ads th:nth-child(2) { width: 27%; }
+.ads th:nth-child(5) { width: 88px; } .ads th:nth-child(6) { width: 92px; }
 .ads td { overflow-wrap: anywhere; }
 @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
 """

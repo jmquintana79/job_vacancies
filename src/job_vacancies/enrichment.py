@@ -76,7 +76,7 @@ ROLES: tuple[Term, ...] = (
         # Not the programmers or functional analysts, whose titles also say "analista". Systems,
         # application and (financial) reporting analysts only count when the title mentions data
         # ("Data & Application Analyst", "Data Analyst - Regulatory Reporting")
-        r"^(?!.*(programador|funcional|sales specialist))"
+        r"^(?!.*(programador|programmer|funcional|sales specialist))"
         r"(?!(?!.*\b(data|datos)\b).*(analistas? de sistemas|analista operacional|"
         r"(systems|application|application support|operations) analyst|\breport(ing)?\b))"
         r".*(analyst|analista|analytics)",

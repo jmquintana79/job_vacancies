@@ -20,6 +20,8 @@ Recopilación de vacantes de empleo en Madrid, actuales e históricas, para aná
   imprimas ni las escribas en código.
 - Jooble permite 100 peticiones al día por clave: una ejecución no pasa de 50
   (`jooble.MAX_DAILY_REQUESTS`). Cuenta las llamadas al probar con datos reales.
+- `collect.daily` guarda también las remotas del resto de España (`query_location` = `España`,
+  reglas en `remote.py`). Solo van en las tablas de ofertas: las gráficas y rankings son de Madrid.
 - El usuario lanza a mano (no lo programes) `invoke collect.history` (Indeed, Eurostat, INE; de
   vez en cuando) e `invoke collect.daily` (Jooble; incremental, hasta a diario). Cada una genera
   su propio dashboard (`historico_vacantes.html` y `ofertas_jooble.html`). Las comprobaciones de

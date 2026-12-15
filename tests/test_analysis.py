@@ -83,8 +83,8 @@ def test_skills_by_group() -> None:
     assert per_group["data engineer"] == 6
 
 
-def test_salary_stats_and_bands() -> None:
-    stats, used = analysis.salary_stats(_ads(), "skills", explode=True)
+def test_salary_by_skill_and_bands() -> None:
+    stats, used = analysis.salary_spans(_ads(), "skills")
     assert used == 6
     assert set(stats["group"]) == {"python", "sql"}
     assert stats["median"].tolist() == [50000.0, 50000.0]
@@ -136,3 +136,23 @@ def test_sector_ranking() -> None:
     assert list(table["ads"]) == [2, 3]
     assert list(table["companies"]) == [2, 2]
     assert table.loc[1, ["lead", "senior", "unknown"]].tolist() == [0, 1, 2]
+
+
+def test_salary_spans() -> None:
+    ads = pd.DataFrame(
+        {
+            "role": ["a", "a", "a", "b", "c"],
+            "salary_min": [30e3, 40e3, 50e3, 50e3, None],
+            "salary_max": [50e3, 40e3, 90e3, 70e3, None],
+        }
+    )
+    ads["salary_annual"] = (ads["salary_min"] + ads["salary_max"]) / 2
+    stats, used = analysis.salary_spans(ads, "role", ["a", "b", "c", "d"])
+    assert used == 4
+    assert stats["group"].tolist() == ["c", "d", "a", "b"]
+    assert stats["n"].tolist() == [0, 0, 3, 1]
+    table = stats.set_index("group")
+    assert table.loc["a", ["low", "median", "high"]].tolist() == [40e3, 40e3, 50e3]
+    assert table.loc["b", "median"] == 60e3  # one salary: only the midpoint
+    assert table.loc["b", ["low", "high"]].isna().all()
+    assert table.loc["d"].drop("n").isna().all()

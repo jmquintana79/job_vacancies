@@ -137,3 +137,14 @@ def test_jooble_tables_have_filter_values(tmp_path: Path) -> None:
     assert "<td data-v='40-50k'>" in page
     assert "<td data-v='sin banda'>según valía</td>" in page
     assert "Seleccionar todo" in page
+
+
+def test_jooble_remote_ads_only_in_the_lists(tmp_path: Path) -> None:
+    ads = _jooble().assign(query_location="Comunidad de Madrid")
+    ads.loc[0, ["query_location", "location", "snippet", "company"]] = [
+        "España", "Sevilla", "100% remoto", "Lejana SL",
+    ]  # fmt: skip
+    page = dashboards.build_jooble_dashboard(ads, tmp_path / "j.html").read_text("utf-8")
+    assert "<td title='Sevilla'>Remoto España</td>" in page
+    assert "11 ofertas de datos guardadas de Madrid" in page
+    assert "title='Lejana SL'" not in page  # companies ranking

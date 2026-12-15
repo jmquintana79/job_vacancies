@@ -221,6 +221,9 @@ def region_share(df: pd.DataFrame, region: str = INE_MADRID) -> pd.DataFrame:
 MIN_SKILL_ADS = 5
 MIN_SALARY_ADS = 3
 
+# Below this number of salaries a median still moves a lot with each new ad: shown, but marked
+LOW_SAMPLE_ADS = 10
+
 
 def jooble_summary(ads: pd.DataFrame) -> dict[str, object]:
     """Headline figures of the saved and enriched Jooble ads (``enrichment.enrich``).
@@ -276,31 +279,46 @@ def skills_by_group(
     return share, per_group.reindex(share.index), len(data)
 
 
-def salary_stats(
-    ads: pd.DataFrame, column: str, explode: bool = False, min_ads: int = MIN_SALARY_ADS
+def salary_spans(
+    ads: pd.DataFrame,
+    column: str,
+    groups: list[str] | None = None,
+    min_ads: int = MIN_SALARY_ADS,
 ) -> tuple[pd.DataFrame, int]:
-    """Median and quartiles of the yearly salary by the values of a column.
+    """Typical minimum, midpoint and maximum of the published salaries of each group.
+
+    The midpoint of a wide range says little on its own, so each end gets its own median. An ad
+    with a single amount counts as a range with both ends equal.
 
     Args:
         ads: Enriched ads.
-        column: Column to group by (``seniority``, ``work_mode``, ``skills``...).
-        explode: The column holds lists (skills): an ad counts once for each value.
-        min_ads: Groups with fewer ads with a salary are left out.
+        column: Column to group by (``role``, ``sector``, ``skills``). If it holds lists (skills),
+            an ad counts once for each value.
+        groups: Groups to show, all of them, also those without any salary; ``None`` for those
+            with at least ``min_ads`` salaries.
+        min_ads: Groups with fewer salaries only get the median of the midpoints.
 
     Returns:
-        Table with ``group``, ``n``, ``median``, ``q1`` and ``q3`` sorted by median, and the
-        number of ads used (with a salary and a known value).
+        Table with ``group``, ``n``, ``low``, ``median`` and ``high`` (medians of the minimums,
+        midpoints and maximums) sorted by median, with the groups without salaries first, and
+        the number of ads used.
     """
-    data = ads[ads["salary_annual"].notna()][[column, "salary_annual"]]
-    if explode:
-        data = data.explode(column)
-    data = data[data[column].notna() & (data[column] != "sin dato")]
-    stats = data.groupby(column)["salary_annual"].agg(
-        n="size", median="median", q1=lambda v: v.quantile(0.25), q3=lambda v: v.quantile(0.75)
+    data = ads[ads["salary_annual"].notna()].explode(column)
+    data = data[data[column].notna() if groups is None else data[column].isin(groups)]
+    grouped = data.groupby(column)
+    stats = pd.DataFrame(
+        {
+            "n": grouped.size(),
+            "low": grouped["salary_min"].median(),
+            "median": grouped["salary_annual"].median(),
+            "high": grouped["salary_max"].median(),
+        }
     )
-    stats = stats[stats["n"] >= min_ads].sort_values("median").reset_index()
-    used = data.index.nunique()
-    return stats.rename(columns={column: "group"}), used
+    stats = stats[stats["n"] >= min_ads] if groups is None else stats.reindex(groups)
+    stats["n"] = stats["n"].fillna(0).astype(int)
+    stats.loc[stats["n"] < min_ads, ["low", "high"]] = float("nan")
+    stats = stats.sort_values("median", na_position="first")
+    return stats.rename_axis("group").reset_index(), data.index.nunique()
 
 
 def band_distribution(

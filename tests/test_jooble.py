@@ -54,6 +54,7 @@ class FakeApi:
 
 def _run(api: FakeApi, folder: Path, day: date, hour: int = 9, **kwargs: Any) -> Path | None:
     """Run collect_daily with the fake API at a given time of the day."""
+    kwargs = {"include_remote": False, **kwargs}
     return jooble.collect_daily(
         day=day, folder=folder, now=datetime.combine(day, time(hour)), **kwargs
     )
@@ -164,3 +165,28 @@ def test_missing_key(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(jooble.settings, "get", lambda verbose=False: {})
     with pytest.raises(RuntimeError, match="JOOBLE_API_KEY"):
         jooble.search()
+
+
+def test_collect_daily_adds_remote_ads_of_spain(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    remote_ad = {**_ad(2), "location": "España", "snippet": "Puesto 100% remoto"}
+    office_ad = {**_ad(3), "location": "Barcelona", "snippet": "En nuestra oficina"}
+    madrid = FakeApi([_ad(1)])
+    spain = FakeApi([_ad(1), remote_ad, office_ad])
+
+    def post(body: dict[str, Any]) -> dict[str, Any]:
+        return (spain if body["location"] == "España" else madrid)(body)
+
+    monkeypatch.setattr(jooble, "_post", post)
+    day = date(2026, 12, 14)
+    path = _run(madrid, tmp_path, day)  # as before this search existed
+    assert path is not None
+    path = _run(madrid, tmp_path, day, hour=12, include_remote=True)
+    assert path is not None
+    saved = pd.read_parquet(path).set_index("id")["query_location"].to_dict()
+    assert saved == {"1": "Comunidad de Madrid", "2": "España"}
+    # The first search of Spain has no date limit, although there are ads of Madrid saved
+    assert len(spain.bodies) == len(jooble.REMOTE_QUERIES)
+    assert "datecreatedfrom" not in spain.bodies[0]
+    assert "datecreatedfrom" in madrid.bodies[-1]
