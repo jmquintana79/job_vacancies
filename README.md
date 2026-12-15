@@ -61,16 +61,15 @@ Se genera con `invoke collect.daily`, con todas las ofertas guardadas:
   tres). La de sectores solo tiene la de los máximos. La caja va del P25 al P75, la marca es la
   mediana, los bigotes llegan a los extremos reales y cada punto es una oferta. Con menos de 10
   salarios el grupo sale en gris y con los puntos huecos («muestra baja»); con menos de 3 solo se
-  ven los puntos, y en la de skills no aparece. No se usan los salarios por día u hora ni en otra
-  moneda.
+  ven los puntos, y en la de skills no aparece. No se usan los salarios en otra moneda.
 - **Fecha de publicación**: ofertas por mes.
 - **Sectores** y **Empresas**: tablas ordenadas por número de ofertas de ciencia de datos, IA
   y análisis (roles data scientist, ML/AI engineer y data analyst) de cualquier nivel, desglosadas por nivel, incluido
   «Desconocido». Se ven las 10 primeras filas y el resto con scroll (ver
   [Sector de las empresas](#sector-de-las-empresas)). Encima de la tabla de sectores, una gráfica
   de barras con las ofertas de cada uno (sin las de empresas sin clasificar).
-- **Ofertas por nivel**: todas las ofertas de esos roles, una tabla plegable por nivel
-  (principal, lead, senior, medio, junior y desconocido), con enlace, empresa, sector,
+- **Ofertas por nivel**: todas las ofertas de esos roles menos las junior, una tabla plegable por nivel
+  (principal, lead, senior, medio y desconocido), con enlace, empresa, sector,
   ubicación (Madrid o remoto de España), rol, skills y salario. Se ven las 10 más recientes de cada nivel y el resto con scroll.
 - **Filtros**: el ▾ de cada cabecera de esas tablas abre la lista de valores de la columna, con
   casillas y buscador. Los filtros de varias columnas se combinan, afectan solo a su tabla (no a
@@ -228,6 +227,16 @@ ubicación con las reglas de [`remote.py`](src/job_vacancies/remote.py):
 Estas ofertas solo salen en las tablas de ofertas por nivel. Las gráficas y las tablas de sectores y
 empresas describen el mercado de Madrid, y una muestra filtrada de remotas las sesgaría.
 
+### Salarios por hora, por día o demasiado bajos
+
+- Las ofertas que pagan **por hora** se descartan, al descargar y al leer lo ya guardado.
+- Las que publican un importe **por día** o de **menos de 1.000 € al mes** (o su equivalente anual o
+  semanal; en un rango cuenta el máximo, y en otra moneda, el importe convertido) se mantienen con
+  el salario en blanco. Casi siempre son un beneficio que Jooble toma por salario, como «136 €
+  mensuales». El texto original sigue en los datos guardados.
+
+Las reglas están en [`salary_rules.py`](src/job_vacancies/salary_rules.py).
+
 ### Salarios en otra moneda
 
 Los salarios en libras, dólares o francos suizos se ven en las tablas en euros junto al original, por
@@ -273,6 +282,8 @@ Opcional: `JOB_VACANCIES_DATA_DIR` en el entorno para guardar los datos en otro 
 src/job_vacancies/
     config/          rutas del proyecto (data/, dashboards/)
     sources/         un módulo por fuente: indeed, eurostat, ine, jooble, ecb
+    ads.py           lectura de las ofertas guardadas, ya filtradas
+    salary_rules.py  salarios por hora (se descartan) y dudosos (en blanco)
     currency.py      salarios en otra moneda, convertidos a euros para las tablas
     remote.py        qué ofertas de fuera de Madrid son remotas
     enrichment.py    diccionarios y columnas derivadas del texto de las ofertas
@@ -310,6 +321,7 @@ invoke dev.test --slow      # incluye las descargas reales
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 0.8.3 | 2026-12-15 | Se descartan las ofertas pagadas por hora y quedan sin salario las que publican un importe por día o de menos de 1.000 € al mes; las ofertas junior ya no se listan en las tablas por nivel |
 | 0.8.2 | 2026-12-15 | Tablas de ofertas: los salarios en otra moneda se muestran también en euros, con el cambio del BCE del día de publicación, y siguen fuera de las gráficas |
 | 0.8.1 | 2026-12-15 | Gráficas de salario con cajas y un punto por oferta: mínimos, puntos medios y máximos por rol y skill, y máximos por sector; las tareas que cambian datos o diccionarios regeneran siempre el dashboard de Jooble |
 | 0.8.0 | 2026-12-15 | `collect.daily` busca también ofertas remotas del resto de España (hasta 10 peticiones más), que salen en las tablas de ofertas con la columna «Ubicación»; gráficas de salario con mínimo, punto medio y máximo, todos los roles y sectores y marca de muestra baja; se quita «Experiencia pedida por nivel» |

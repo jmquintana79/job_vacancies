@@ -190,3 +190,13 @@ def test_collect_daily_adds_remote_ads_of_spain(
     assert len(spain.bodies) == len(jooble.REMOTE_QUERIES)
     assert "datecreatedfrom" not in spain.bodies[0]
     assert "datecreatedfrom" in madrid.bodies[-1]
+
+
+def test_collect_daily_drops_jobs_paid_by_hour(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ads = [{**_ad(1), "salary": "11 €/hora"}, {**_ad(2), "salary": "40000 €/año"}, _ad(3)]
+    monkeypatch.setattr(jooble, "_post", FakeApi(ads))
+    path = _run(FakeApi([]), tmp_path, date(2026, 12, 14))
+    assert path is not None
+    assert sorted(pd.read_parquet(path)["id"]) == ["2", "3"]

@@ -15,9 +15,8 @@ import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
 from job_vacancies import analysis, companies, currency, enrichment, remote, skills
+from job_vacancies import ads as saved_ads
 from job_vacancies.config import DASHBOARDS_DIR, source_dir
-from job_vacancies.sources import ecb
-from job_vacancies.storage import load_snapshots
 from job_vacancies.visualization import table_filters
 
 logger = logging.getLogger(__name__)
@@ -946,13 +945,15 @@ def jooble_section(
             + "</tbody></table>"
         )
 
-    listed = every_ad[every_ad["role"].isin(analysis.DATA_SCIENCE_ROLES)].sort_values(
-        "updated", ascending=False
-    )
+    # The user is not looking for junior jobs: they count in the charts but are not listed
+    listed = every_ad[
+        every_ad["role"].isin(analysis.DATA_SCIENCE_ROLES) & (every_ad["seniority"] != "junior")
+    ].sort_values("updated", ascending=False)
+    listed_madrid = int((listed["area"] == remote.MADRID).sum())
     # One table per level, ten ads in view and the rest scrolling; each can be folded
     ads_tables = (
-        f"<p class='source'>Las {_fmt(len(listed))} ofertas de {ds_roles}: {_fmt(len(ds))} de "
-        f"Madrid y {_fmt(len(listed) - len(ds))} remotas del resto de España, que solo aparecen "
+        f"<p class='source'>Las {_fmt(len(listed))} ofertas de {ds_roles}, sin las junior: {_fmt(listed_madrid)} de "
+        f"Madrid y {_fmt(len(listed) - listed_madrid)} remotas del resto de España, que solo aparecen "
         "aquí, no en las gráficas ni en las otras tablas. En la columna Ubicación, «con visitas» "
         "es que el texto menciona ir a la oficina de vez en cuando, y «sin confirmar», que la "
         "oferta es de una ciudad y solo cita el remoto de pasada. Van de la más reciente a la "
@@ -1320,7 +1321,7 @@ def build_jooble_dashboard(
     """Write the dashboard of the saved Jooble ads.
 
     Args:
-        ads: Saved Jooble snapshots (``storage.load_snapshots``); may be empty.
+        ads: Saved Jooble snapshots (``ads.load``); may be empty.
         company_table: Companies and sectors (``companies.load``); optional.
         path: Destination ``.html`` file.
         today: Build date shown in the page (default: today).
@@ -1411,11 +1412,8 @@ def build_jooble(folder: Path | None = None) -> Path:
         Path of the dashboard written.
     """
     folder = folder or DASHBOARDS_DIR
-    ads = load_snapshots(source_dir("jooble") / "ads")
-    if not ads.empty:
-        ads = currency.add_euros(ads, ecb.load())
     return build_jooble_dashboard(
-        ads, folder / f"{JOOBLE_NAME}.html", company_table=companies.load()
+        saved_ads.load(), folder / f"{JOOBLE_NAME}.html", company_table=companies.load()
     )
 
 

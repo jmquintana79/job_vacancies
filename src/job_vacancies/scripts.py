@@ -156,11 +156,9 @@ def _exchange_rates() -> None:
 def _companies(force: bool, build: bool = True) -> None:
     """Add the companies of the saved ads to companies.csv and classify the new ones."""
     from job_vacancies import companies
-    from job_vacancies.config import source_dir
-    from job_vacancies.storage import load_snapshots
     from job_vacancies.visualization import dashboards
 
-    ads = load_snapshots(source_dir("jooble") / "ads")
+    ads = _saved_ads()
     if ads.empty:
         logger.warning("No Jooble ads saved yet: run invoke collect.daily first")
         return
@@ -175,10 +173,9 @@ def _companies(force: bool, build: bool = True) -> None:
 
 def _saved_ads() -> "pd.DataFrame":
     """Saved Jooble ads (empty before the first download)."""
-    from job_vacancies.config import source_dir
-    from job_vacancies.storage import load_snapshots
+    from job_vacancies import ads
 
-    return load_snapshots(source_dir("jooble") / "ads")
+    return ads.load()
 
 
 def _print_table(rows: list[tuple[object, ...]], header: tuple[str, ...]) -> None:

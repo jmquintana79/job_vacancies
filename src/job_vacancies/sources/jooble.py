@@ -29,6 +29,7 @@ import requests
 
 from job_vacancies import remote, settings
 from job_vacancies.config import source_dir
+from job_vacancies.salary_rules import drop_paid_by_hour
 from job_vacancies.storage import load_snapshots, save_table, snapshot_path
 
 logger = logging.getLogger(__name__)
@@ -361,7 +362,7 @@ def collect_daily(
     logger.info("Requests: %d in this run, %d today", quota.run_used, quota.used())
 
     # An ad found by several queries is kept once, with the first query that found it
-    found = pd.concat(frames, ignore_index=True).drop_duplicates("id")
+    found = drop_paid_by_hour(pd.concat(frames, ignore_index=True).drop_duplicates("id"))
     new = found[~found["id"].isin(seen)]
     new = new.sort_values("updated", ascending=False, na_position="last")
     from_spain = new["query_location"] == remote.SPAIN

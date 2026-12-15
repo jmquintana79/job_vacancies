@@ -158,3 +158,11 @@ def test_jooble_salary_in_another_currency(tmp_path: Path) -> None:
     ]  # fmt: skip
     page = dashboards.build_jooble_dashboard(ads, tmp_path / "j.html").read_text("utf-8")
     assert "<td data-v='otra moneda'>≈ 112.000 €/año (93200 £/año)</td>" in page
+
+
+def test_jooble_junior_ads_are_not_listed(tmp_path: Path) -> None:
+    ads = _jooble()
+    ads.loc[0, "title"] = "Junior Data Scientist"
+    page = dashboards.build_jooble_dashboard(ads, tmp_path / "j.html").read_text("utf-8")
+    assert f"<summary>{dashboards.SENIORITY_NAMES['junior']} " not in page
+    assert ">Junior Data Scientist</a>" not in page
