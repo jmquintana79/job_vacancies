@@ -182,6 +182,8 @@ data/**
 # Local preview server config
 .claude/launch.json
 
-# Dashboard with the Jooble ads: not versioned while the repository is public, since Jooble's
-# terms on republishing their ads are not confirmed
+# Dashboard of the favorite companies: private, the repository is public
+dashboards/empresas_favoritas.html
+
+# Dashboard with the Jooble ads: Jooble's terms on republishing its ads are not confirmed
 dashboards/ofertas_jooble.html

@@ -16,7 +16,7 @@ def test_version(capsys: pytest.CaptureFixture[str]) -> None:
 @pytest.fixture
 def no_side_effects(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str]:
     """Record the dashboards built instead of writing them; dashboards folder in tmp."""
-    from job_vacancies.visualization import dashboards
+    from job_vacancies.visualization import dashboards, favorites_page
 
     built: list[str] = []
     monkeypatch.setattr(scripts, "ensure_data_dirs", lambda: None)
@@ -24,6 +24,8 @@ def no_side_effects(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> list[str
     monkeypatch.setattr(scripts, "_exchange_rates", lambda: None)
     monkeypatch.setattr(dashboards, "build_history", lambda: built.append("history"))
     monkeypatch.setattr(dashboards, "build_jooble", lambda: built.append("jooble"))
+    monkeypatch.setattr(favorites_page, "build", lambda: None)
+    monkeypatch.setattr(scripts, "_collect_favorites", lambda **kwargs: None)
     return built
 
 

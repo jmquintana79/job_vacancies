@@ -199,6 +199,7 @@ def search(
     date_from: date | None = None,
     max_pages: int = 10,
     quota: Quota | None = None,
+    company_search: bool = False,
 ) -> tuple[pd.DataFrame, str | None]:
     """Search the current ads of a location, page by page, stopping safely on errors.
 
@@ -208,6 +209,7 @@ def search(
         date_from: Only ads published on or after this day; ``None`` for no limit.
         max_pages: Page limit: one request per page of ``PAGE_SIZE`` ads.
         quota: Request counter checked before each request; ``None`` for no check.
+        company_search: The keywords are the exact name of a company.
 
     Returns:
         The ads found until then (see ``parse_ads``), without duplicates, and the reason
@@ -216,6 +218,8 @@ def search(
     body = {"keywords": keywords, "location": location, "ResultOnPage": str(PAGE_SIZE)}
     if date_from is not None:
         body["datecreatedfrom"] = date_from.isoformat()
+    if company_search:
+        body["companysearch"] = "true"
     frames = []
     stopped = None
     for page in range(1, max_pages + 1):
@@ -271,6 +275,7 @@ def collect_daily(
     day: date | None = None,
     folder: Path | None = None,
     now: datetime | None = None,
+    quota: Quota | None = None,
 ) -> Path | None:
     """Save the most recent new ads in the snapshot of the day (incremental download).
 
@@ -299,6 +304,8 @@ def collect_daily(
         folder: Root folder of the data (default: ``data/raw/jooble``); the snapshots go in
             its ``ads`` subfolder.
         now: Time of the run (default: now).
+        quota: Request counter, to share the limit of the run with other searches (default:
+            one of its own).
 
     Returns:
         Path of the snapshot of the day, or ``None`` if nothing was saved.
@@ -327,7 +334,7 @@ def collect_daily(
                 MIN_MINUTES_BETWEEN_RUNS,
             )
             return None
-    quota = Quota(folder / QUOTA_FILE, today=day)
+    quota = quota or Quota(folder / QUOTA_FILE, today=day)
     if quota.remaining() == 0:
         logger.warning(
             "Jooble skipped: %d of %d requests already used today; try again tomorrow",

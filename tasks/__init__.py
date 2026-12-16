@@ -8,12 +8,13 @@ List every available task with ``invoke --list``.
 
 from invoke.collection import Collection
 
-from tasks import collect, dashboards, dev, sectors, skills
+from tasks import collect, company, dashboards, dev, sectors, skills
 
 # %% NAMESPACES
 
 ns = Collection()
 ns.add_collection(Collection.from_module(collect))
+ns.add_collection(Collection.from_module(company))
 ns.add_collection(Collection.from_module(dashboards))
 ns.add_collection(Collection.from_module(dev))
 ns.add_collection(Collection.from_module(sectors))

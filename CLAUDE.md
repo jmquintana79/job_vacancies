@@ -28,9 +28,9 @@ Recopilación de vacantes de empleo en Madrid, actuales e históricas, para aná
   frescura y cuota están en `freshness.py`, `history.py` y `sources/jooble.py`: no las quites.
 - Los salarios en otra moneda (`currency.py`, cambio del BCE en `sources/ecb.py`) solo se convierten
   para mostrarlos en las tablas: no los metas en las gráficas ni en las medianas.
-- No se versiona `data/` (salvo los `.gitkeep`) ni `dashboards/ofertas_jooble.html` (el repo es
-  público y no están confirmadas las condiciones de Jooble para republicar sus ofertas). El
-  dashboard histórico sí: se generan
+- No se versiona `data/` (salvo los `.gitkeep`) ni los dashboards `ofertas_jooble.html` (el repo es
+  público y no están confirmadas las condiciones de Jooble para republicar sus ofertas) y
+  `empresas_favoritas.html` (privado). No subas ningún dashboard sin que el usuario lo pida. Se generan
   con `invoke dashboards.build` desde los datos guardados, y los cálculos van en `analysis.py`.
 - Las columnas derivadas del texto de las ofertas (rol, nivel, salario...) salen de los
   diccionarios de `enrichment.py`, y las skills de `reference/skills.csv` (`skills.py`); ambos
@@ -40,6 +40,13 @@ Recopilación de vacantes de empleo en Madrid, actuales e históricas, para aná
   de recruiters, Wikidata y palabras clave, sin LLM ni API de pago (decisión del usuario). Las
   filas con `source` = `manual` no se sobrescriben nunca. Las palabras clave del usuario
   (`reference/sector_keywords.csv`, `invoke sectors.add`) mandan sobre todo lo demás.
+- Las empresas favoritas del usuario (`favorites.py`, `invoke company.*`) son privadas: van en
+  `data/processed/`, nunca en `reference/` ni en nada versionado (tampoco como ejemplo en el README,
+  los tests o los commits). Al marcarlas se descargan todas sus vacantes
+  (`sources/jooble_companies.py`, en `company_ads/`), que solo se usan en `empresas_favoritas.html`
+  (`visualization/favorites_page.py`): no las mezcles con el resto ni con `companies.csv`. Ese
+  dashboard debe leerse igual con 2 que con 20 empresas: una fila por empresa, sin colores por
+  empresa.
 
 ## Trabajo con el usuario
 

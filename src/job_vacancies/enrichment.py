@@ -51,7 +51,7 @@ ROLES: tuple[Term, ...] = (
     Term(
         "ML/AI engineer",
         r"machine learning|\bml\b|\bmlops\b|\bai engineer|\bia engineer|ingenier[oa].{0,10}"
-        r"(ia|inteligencia artificial)|\bllm|genai|generative ai|agentic|\bai (developer|"
+        r"\b(ia|inteligencia artificial)\b|\bllm|genai|generative ai|agentic|\bai (developer|"
         r"specialist|architect|platform|engineer)|\b(ai|ia) & data",
         "machine learning / ML engineer, MLOps, AI engineer, ingeniero/a de IA, LLM",
     ),
@@ -83,6 +83,18 @@ ROLES: tuple[Term, ...] = (
         "data analyst, analista de datos, analytics (no: analista programador, funcional, de "
         "sistemas o de reporting financiero)",
     ),
+)
+
+# An "analyst" or an "architect" found by the searches of data jobs nearly always works with data.
+# Among every job of a company most do not ("Internal Audit Analyst", "Software Architect"), so
+# there the ad has to mention data
+_DOUBTFUL_ROLES = ("data analyst", "data architect")
+_DATA_TITLE = re.compile(
+    r"\b(data|datos|analytics|analitica|insights?|quant\w*|bi|business intelligence|ai|ia"
+    r"|artificial intelligence|inteligencia artificial|machine learning|sql|python)\b"
+)
+_DATA_SNIPPET = re.compile(
+    r"\b(sql|python|power ?bi|tableau|data analy\w+|analisis de datos|machine learning)\b"
 )
 
 # The most senior match wins: "Senior / Lead" is lead
@@ -323,3 +335,23 @@ def enrich(ads: pd.DataFrame) -> pd.DataFrame:
     out["salary_band"] = out["salary_annual"].map(lambda v: band(v, SALARY_BANDS))
     out["is_data_scientist"] = out["role"] == "data scientist"
     return out
+
+
+def confirm_data_roles(ads: pd.DataFrame) -> pd.DataFrame:
+    """Keep the roles of data analyst and architect only in the ads that mention data.
+
+    For the ads that do not come from a search of data jobs (every job of a company).
+
+    Args:
+        ads: Enriched ads.
+
+    Returns:
+        A copy where the other analysts and architects have the role :data:`OTHER_ROLE`.
+    """
+    data = ads["title"].fillna("").map(
+        lambda title: _DATA_TITLE.search(normalize_text(title)) is not None
+    ) | ads["snippet"].fillna("").map(
+        lambda snippet: _DATA_SNIPPET.search(normalize_text(snippet)) is not None
+    )
+    doubtful = ads["role"].isin(_DOUBTFUL_ROLES) & ~data.astype(bool)
+    return ads.assign(role=ads["role"].mask(doubtful, OTHER_ROLE))

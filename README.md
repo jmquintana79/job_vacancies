@@ -20,13 +20,13 @@ cp .credentials.example .credentials    # y pon tu clave de Jooble
 source .venv/bin/activate
 
 invoke collect.history     # series históricas + dashboards/historico_vacantes.html
-invoke collect.daily       # ofertas nuevas de Jooble + dashboards/ofertas_jooble.html
+invoke collect.daily       # ofertas nuevas de Jooble + ofertas_jooble.html y empresas_favoritas.html
 invoke dashboards.open
 ```
 
 ## Dashboards
 
-Dos ficheros HTML autocontenidos (funcionan sin conexión; Plotly va incrustado). Se generan por
+Ficheros HTML autocontenidos (funcionan sin conexión; Plotly va incrustado). Se generan por
 separado porque se actualizan a ritmos distintos, y cada uno enlaza al otro.
 
 ### `historico_vacantes.html`: mercado de vacantes en España y Madrid
@@ -82,6 +82,21 @@ Cada gráfico indica cuántas ofertas usa (`n = X de N`): hoy muchos cruces tien
 
 **No se versiona** (está en `.gitignore`): el repositorio es público y lleva ofertas de Jooble
 incrustadas, y no están confirmadas sus condiciones para republicarlas.
+
+### `empresas_favoritas.html`: estudio de tus empresas objetivo
+
+Se actualiza solo al marcar o desmarcar una empresa y con `collect.daily` (ver
+[Empresas favoritas](#empresas-favoritas)). Todas las gráficas tienen una fila por empresa, así que
+se leen igual con dos favoritas que con veinte:
+
+- **Comparación**: vacantes, las de los últimos 30 días, y porcentaje de tus roles, de senior o más y
+  de remoto o híbrido, con el salario mediano.
+- **Cuándo contratan**: vacantes por mes del año (media de los años completos) y por año. Debajo, la
+  estacionalidad de todo el mercado (Indeed en España, INE en Madrid) como referencia.
+- **Puestos y niveles**, **skills** y **salarios** de cada empresa.
+- **Ofertas** de tus roles, sin las junior, de la más reciente a la más antigua.
+
+**No se versiona** (está en `.gitignore`): es privado.
 
 ## Fuentes de datos
 
@@ -185,6 +200,45 @@ de Jooble). Wikidata limita a los clientes rápidos, así que hay una pausa de u
 empresa: la primera clasificación de todas tarda unos minutos y las diarias, segundos. Si Wikidata
 falla, se avisa por terminal, se usan solo las palabras clave y la recogida sigue.
 
+## Empresas favoritas
+
+Para elegir las empresas objetivo y estudiarlas aparte, en `empresas_favoritas.html`:
+
+```bash
+invoke company.list                     # todas, en orden alfabético, con sus ofertas y su sector
+invoke company.list --filter santander  # las que llevan ese texto en el nombre
+invoke company.list --favorites         # solo las favoritas
+invoke company.favorite "santander"     # marca; si coinciden varias, pregunta cuáles
+invoke company.favorite "bilbao vizcaya" --group BBVA   # otro nombre de BBVA
+invoke company.unfavorite "santander"   # desmarca
+```
+
+- Da igual escribir mayúsculas o tildes. Con `--all` se marcan todas las coincidencias sin preguntar.
+- **Al marcar** una empresa se descargan sus vacantes de Madrid, de cualquier puesto, y se regenera
+  su dashboard. Después, `collect.daily` pide cada día solo las nuevas.
+- **Nombres de una misma empresa:** si las palabras de un nombre están en el otro («Santander» y
+  «Banco Santander SA»), se estudian como una sola. Para los demás casos, o para añadir un nombre
+  que no sale en `company.list`, usa `--group` con el nombre de la empresa.
+- Las empresas de `Recruiter / ETT` no se pueden marcar: no se sabe para quién es el puesto.
+- Todo es **privado**: la lista (`data/processed/favorite_companies.csv`), las vacantes
+  (`data/raw/jooble/company_ads/`) y el dashboard no se versionan. La lista va fuera de
+  `reference/companies.csv`, que es público, así que `collect.companies` no la borra; a cambio, no
+  hay copia en GitHub.
+- Esas vacantes solo se usan en el estudio de las favoritas, nunca en `ofertas_jooble.html`.
+
+### Cómo se cuentan las vacantes
+
+- Jooble busca por el nombre exacto de la empresa, así que cada nombre gasta una petición al día
+  (varias la primera vez, a 100 ofertas por petición). Comparten con `collect.daily` el límite de 50
+  por ejecución: si no llega para todas, la siguiente empieza por las que faltan.
+- Muchas ofertas son copias de otro portal. Con la misma empresa y el mismo título cuentan como una
+  sola vacante, con la fecha más antigua, salvo que pasen 90 días o más.
+- Un mes o un año está **completo** si la empresa se ha seguido desde su primer día. De los demás
+  solo se conocen las vacantes que seguían abiertas en la primera descarga: salen en gris. No hay
+  histórico anterior por empresa en ninguna fuente gratuita que conozcamos.
+- Al mirar todos los puestos, un «analyst» o un «architect» solo cuenta como puesto de datos si la
+  oferta habla de datos (`enrichment.confirm_data_roles`).
+
 ## Comandos
 
 ```bash
@@ -196,8 +250,9 @@ invoke collect.daily --force      # aunque la última ejecución fuera hace meno
 invoke collect.companies          # clasifica las empresas nuevas (ya lo hace collect.daily)
 invoke collect.companies --force  # reclasifica todas, salvo las filas manuales
 invoke skills.add / list / suggest   # skills propias (ver Añadir skills)
+invoke company.list / favorite / unfavorite  # empresas objetivo (ver Empresas favoritas)
 invoke sectors.add / list / suggest  # sector por palabra clave (ver Sector de las empresas)
-invoke dashboards.build           # regenera los dashboards sin descargar (--name history|jooble)
+invoke dashboards.build           # regenera los dashboards sin descargar (--name history|jooble|favorites)
 invoke dashboards.open            # abre los dashboards en el navegador
 invoke dev.all                    # formato, lint, mypy y tests (antes de cada commit)
 ```
@@ -262,8 +317,8 @@ Ninguna de las dos recogidas se cae por un fallo de red o de cuota: avisan por t
   agotada o clave rechazada) o si falla la red, y guarda lo descargado hasta entonces. Una
   ejecución a menos de 60 minutos de la anterior se salta.
 
-`collect.daily`, `collect.companies`, `skills.add` y `sectors.add` regeneran siempre el dashboard de
-Jooble al terminar, aunque no haya nada nuevo. No abren el navegador: recarga la página para verlo.
+`collect.daily`, `collect.companies`, `skills.add`, `sectors.add`, `company.favorite` y
+`company.unfavorite` regeneran siempre sus dashboards al terminar, aunque no haya nada nuevo. No abren el navegador: recarga la página para verlo.
 
 ## Configuración
 
@@ -281,7 +336,8 @@ Opcional: `JOB_VACANCIES_DATA_DIR` en el entorno para guardar los datos en otro 
 ```
 src/job_vacancies/
     config/          rutas del proyecto (data/, dashboards/)
-    sources/         un módulo por fuente: indeed, eurostat, ine, jooble, ecb
+    sources/         un módulo por fuente: indeed, eurostat, ine, jooble, jooble_companies, ecb
+    favorites.py     empresas favoritas (lista privada, en data/)
     ads.py           lectura de las ofertas guardadas, ya filtradas
     salary_rules.py  salarios por hora (se descartan) y dudosos (en blanco)
     currency.py      salarios en otra moneda, convertidos a euros para las tablas
@@ -321,6 +377,7 @@ invoke dev.test --slow      # incluye las descargas reales
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 0.9.0 | 2026-12-16 | Empresas favoritas (`invoke company.list / favorite / unfavorite`): lista privada, descarga de todas sus vacantes en Madrid y dashboard propio con sus ofertas, cuándo contratan y una comparación entre ellas; «Ingeniero/a Industrial» ya no cuenta como ML/AI engineer |
 | 0.8.3 | 2026-12-15 | Se descartan las ofertas pagadas por hora y quedan sin salario las que publican un importe por día o de menos de 1.000 € al mes; las ofertas junior ya no se listan en las tablas por nivel |
 | 0.8.2 | 2026-12-15 | Tablas de ofertas: los salarios en otra moneda se muestran también en euros, con el cambio del BCE del día de publicación, y siguen fuera de las gráficas |
 | 0.8.1 | 2026-12-15 | Gráficas de salario con cajas y un punto por oferta: mínimos, puntos medios y máximos por rol y skill, y máximos por sector; las tareas que cambian datos o diccionarios regeneran siempre el dashboard de Jooble |

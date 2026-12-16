@@ -2,8 +2,8 @@
 
 Examples::
 
-    invoke dashboards.build                 # both, from the data saved in data/raw (no downloads)
-    invoke dashboards.build --name jooble   # history or jooble
+    invoke dashboards.build                 # all, from the data saved in data/raw (no downloads)
+    invoke dashboards.build --name jooble   # history, jooble or favorites
     invoke dashboards.open --name historico_vacantes
 """
 
@@ -18,7 +18,7 @@ DASHBOARDS_DIR = "dashboards"
 # %% TASKS
 
 
-@task(help={"name": "history, jooble or all (default)."})
+@task(help={"name": "history, jooble, favorites or all (default)."})
 def build(ctx: Context, name: str = "all") -> None:
     """Build the dashboards from the saved data, without downloading anything."""
     ctx.run(f"poetry run job-vacancies dashboards --which {name}")

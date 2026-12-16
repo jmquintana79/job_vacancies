@@ -5,8 +5,12 @@ table ready to plot, so the dashboards only draw and the logic is tested here.
 """
 
 from collections.abc import Sequence
+from datetime import date
 
 import pandas as pd
+
+from job_vacancies.enrichment import NOT_STATED
+from job_vacancies.text import normalize_text
 
 # Eurostat NACE Rev. 2 sections, with the Spanish labels shown in the dashboards
 NACE_LABELS: dict[str, str] = {
@@ -413,3 +417,177 @@ def sector_ranking(
     table["is_last"] = table["sector"] == last
     table = table.sort_values(by=["is_last", "ads", "sector"], ascending=[True, False, True])
     return table.drop(columns="is_last").reset_index(drop=True)
+
+
+# %% FAVORITE COMPANIES
+
+# Portals copy the same vacancy, and publish it again with a later date. The same title in the
+# same company counts as a new vacancy only after this time
+REPOST_DAYS = 90
+
+# Years shown at least in the trend, so that the chart is ready for the next ones
+MIN_YEARS = 3
+
+
+def unique_vacancies(ads: pd.DataFrame) -> pd.DataFrame:
+    """One row per vacancy: without the copies of the same ad in other portals.
+
+    The copies have the same company and title (case and accents do not matter) and were published
+    less than :data:`REPOST_DAYS` days after the first one, which is the one kept: its date is the
+    closest to the real one. It takes the salary of a copy if it has none.
+
+    Args:
+        ads: Ads with ``company`` (unified), ``title``, ``updated`` and ``salary``.
+
+    Returns:
+        The vacancies, in the order of publication; those without a date, at the end.
+    """
+    if ads.empty:
+        return ads
+    data = ads.assign(_title=ads["title"].map(normalize_text)).sort_values(
+        "updated", na_position="last", kind="stable", ignore_index=True
+    )
+    vacancies: dict[object, int] = {}
+    number = 0
+    for _, copies in data.groupby(["company", "_title"], sort=False):
+        first = None
+        for label, published in copies["updated"].items():
+            is_new = pd.notna(published) and (
+                first is not None and (published - first).days >= REPOST_DAYS
+            )
+            if first is None or is_new:
+                number += 1
+                # Without any date, all the copies are the same vacancy
+                first = published if pd.notna(published) else pd.Timestamp.max
+            vacancies[label] = number
+    data["_vacancy"] = data.index.map(vacancies)
+    salary_columns = [c for c in ("salary", "salary_eur") if c in data]
+    with_salary = data[data["salary"].notna()].drop_duplicates("_vacancy").set_index("_vacancy")
+    out = data.drop_duplicates("_vacancy").copy()
+    missing = out["salary"].isna()
+    for column in salary_columns:
+        found = out["_vacancy"].map(with_salary[column]).astype(object)
+        out[column] = out[column].astype(object).mask(missing, found)
+    return out.drop(columns=["_title", "_vacancy"]).reset_index(drop=True)
+
+
+def vacancies_by_period(
+    ads: pd.DataFrame, followed: dict[str, date], today: date, period: str
+) -> pd.DataFrame:
+    """Vacancies published by each company per month or year, telling the complete ones apart.
+
+    A period is complete if the company was followed from its first day and it is over. Before
+    that, only the ads still open on the first download are known, so the figure falls short.
+
+    Args:
+        ads: Vacancies (:func:`unique_vacancies`).
+        followed: First download of each company; a company without one has no complete period.
+        today: Day of the analysis.
+        period: ``"M"`` for months or ``"Y"`` for years.
+
+    Returns:
+        Columns ``company``, ``year``, ``month`` (1 for the years), ``ads`` and ``complete``.
+        The years before the one of the first download are left out. An incomplete period
+        without ads has no row, since nothing is known about it; a complete one has a zero.
+    """
+    current = pd.Period(today, period)
+    first_year = min(followed.values(), default=today).year
+    dated = ads.dropna(subset=["updated"])
+    dated = dated[dated["updated"].dt.year >= first_year]
+    counts = dated.groupby(["company", dated["updated"].dt.to_period(period)]).size().to_dict()
+    complete = {
+        (company, p)
+        for company, start in followed.items()
+        for p in pd.period_range(pd.Period(start, period), current, freq=period)
+        if p.start_time.date() >= start and p < current
+    }
+    rows = [
+        (company, p.year, p.month if period == "M" else 1, counts.get((company, p), 0),
+         (company, p) in complete)
+        for company, p in sorted({*counts, *complete})
+    ]  # fmt: skip
+    return pd.DataFrame(rows, columns=["company", "year", "month", "ads", "complete"])
+
+
+def company_calendar(
+    periods: pd.DataFrame, names: list[str], column: str, values: list[int]
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Table company x month of the year, or company x year, ready for a heatmap.
+
+    Args:
+        periods: Table of :func:`vacancies_by_period`.
+        names: Companies, in the order of the rows; all of them appear.
+        column: ``"month"`` or ``"year"``.
+        values: Columns of the table; all of them appear.
+
+    Returns:
+        The mean of the ads of the complete periods and, for the cells without any, that of the
+        incomplete ones; and a boolean table with the cells that only have incomplete periods.
+        Cells without data are missing.
+    """
+
+    def _table(part: pd.DataFrame) -> pd.DataFrame:
+        table = part.pivot_table(index="company", columns=column, values="ads", aggfunc="mean")
+        return table.reindex(index=names, columns=values).astype(float)
+
+    complete = _table(periods[periods["complete"]])
+    partial = _table(periods[~periods["complete"]])
+    only_partial = complete.isna() & partial.notna()
+    return complete.where(complete.notna(), partial), only_partial
+
+
+def share_by_company(
+    ads: pd.DataFrame, names: list[str], column: str, values: list[str]
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """% of the vacancies of each company with each value of a column.
+
+    Args:
+        ads: Vacancies; only those that should count in the total.
+        names: Companies, in the order of the rows; all of them appear.
+        column: Column of the values; if it holds lists (skills), a vacancy can have several.
+        values: Values, in the order of the columns.
+
+    Returns:
+        The shares (missing for a company without vacancies) and the number of vacancies.
+    """
+    totals = ads.groupby("company").size().reindex(names, fill_value=0)
+    exploded = ads.explode(column)
+    counts = pd.crosstab(exploded["company"], exploded[column])
+    counts = counts.reindex(index=names, columns=values, fill_value=0)
+    return counts.div(totals.where(totals > 0), axis=0) * 100, counts
+
+
+def company_summary(ads: pd.DataFrame, names: list[str], today: date) -> pd.DataFrame:
+    """Headline figures of each company, to compare them.
+
+    Args:
+        ads: Enriched vacancies.
+        names: Companies, in the order of the rows; all of them appear.
+        today: Day of the analysis.
+
+    Returns:
+        One row per company: ``ads``, ``last_30`` (published in the last 30 days), ``target``
+        (data science, AI and analysis), ``with_level`` and ``senior`` (senior or above),
+        ``with_mode`` and ``remote`` (remote or hybrid), ``salaries`` and ``salary`` (median of
+        the midpoints) and ``last`` (latest publication).
+    """
+    since = pd.Timestamp(today) - pd.Timedelta(days=30)
+    level, mode = ads["seniority"], ads["work_mode"]
+    flags = pd.DataFrame(
+        {
+            "company": ads["company"],
+            "ads": True,
+            "last_30": ads["updated"] >= since,
+            "target": ads["role"].isin(DATA_SCIENCE_ROLES),
+            "with_level": level != NOT_STATED,
+            "senior": level.isin(["senior", "lead", "principal"]),
+            "with_mode": mode != NOT_STATED,
+            "remote": mode.isin(["remoto", "híbrido"]),
+            "salaries": ads["salary_annual"].notna(),
+        }
+    )
+    table = flags.groupby("company").sum().reindex(names, fill_value=0).astype(int)
+    groups = ads.groupby("company")
+    table["salary"] = groups["salary_annual"].median()
+    table["last"] = groups["updated"].max()
+    return table

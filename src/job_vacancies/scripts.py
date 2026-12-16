@@ -20,6 +20,7 @@ Examples:
 
 import argparse
 import logging
+import sys
 from collections import Counter
 from typing import TYPE_CHECKING
 
@@ -28,6 +29,8 @@ from job_vacancies.config import DATA_DIR, DASHBOARDS_DIR, ensure_data_dirs
 
 if TYPE_CHECKING:
     import pandas as pd
+
+    from job_vacancies.sources.jooble import Quota
 
 logger = logging.getLogger(__name__)
 
@@ -88,8 +91,24 @@ def _build_parser() -> argparse.ArgumentParser:
     suggest = actions.add_parser("suggest", help="Companies without a sector, most ads first.")
     suggest.add_argument("--top", type=int, default=40, help="Companies shown.")
 
+    company = commands.add_parser("company", help="Favorite companies (private, in data/).")
+    actions = company.add_subparsers(dest="action", required=True)
+    listing = actions.add_parser("list", help="List the companies in alphabetical order.")
+    listing.add_argument("--filter", default="", help="Text of the company name.")
+    listing.add_argument("--favorites", action="store_true", help="Only the favorites.")
+    for action, verb in (("favorite", "Mark"), ("unfavorite", "Unmark")):
+        choose = actions.add_parser(action, help=f"{verb} a company as favorite.")
+        choose.add_argument("name", help="Company name, or part of it.")
+        choose.add_argument("--all", action="store_true", help=f"{verb} every match.")
+        if action == "favorite":
+            choose.add_argument(
+                "--group", default="", help="Company they belong to, if its name is different."
+            )
+
     dashboards = commands.add_parser("dashboards", help="Build the HTML dashboards.")
-    dashboards.add_argument("--which", choices=("history", "jooble", "all"), default="all")
+    dashboards.add_argument(
+        "--which", choices=("history", "jooble", "favorites", "all"), default="all"
+    )
     return parser
 
 
@@ -118,8 +137,9 @@ def _daily(args: argparse.Namespace) -> None:
     it always shows the current dictionaries and rules.
     """
     from job_vacancies.sources import jooble
-    from job_vacancies.visualization import dashboards
 
+    # Shared, so that both downloads together stay within the limit of a run
+    quota = _jooble_quota()
     try:
         path = jooble.collect_daily(
             location=args.location,
@@ -127,27 +147,63 @@ def _daily(args: argparse.Namespace) -> None:
             max_ads=args.max_ads,
             full=args.full,
             force=args.force,
+            quota=quota,
         )
+        _collect_favorites(quota=quota, force=args.force)
     except RuntimeError as error:
         # Missing API key: a clear message instead of a traceback
         raise SystemExit(str(error)) from None
     if path is not None:
         _companies(force=False, build=False)
     _exchange_rates()
+    _build_ads_dashboards()
+
+
+def _jooble_quota() -> "Quota":
+    """Request counter of this run."""
+    from job_vacancies.config import source_dir
+    from job_vacancies.sources import jooble
+
+    return jooble.Quota(source_dir(jooble.SOURCE) / jooble.QUOTA_FILE)
+
+
+def _collect_favorites(
+    quota: "Quota | None" = None, force: bool = False, groups: list[str] | None = None
+) -> None:
+    """Download the new ads of the favorite companies, or only of some of them."""
+    from job_vacancies import companies, favorites
+    from job_vacancies.sources import jooble_companies
+
+    names = favorites.names_by_group(companies.load())
+    wanted = [name for group, known in names.items() if groups is None or group in groups
+              for name in known]  # fmt: skip
+    if wanted:
+        jooble_companies.collect(wanted, quota=quota or _jooble_quota(), force=force)
+
+
+def _build_ads_dashboards() -> None:
+    """Rebuild the dashboards made from the Jooble ads."""
+    from job_vacancies.visualization import dashboards, favorites_page
+
     dashboards.build_jooble()
+    favorites_page.build()
 
 
 def _exchange_rates() -> None:
     """Save the exchange rate of the ads with a salary in another currency."""
+    import pandas as pd
     import requests
 
     from job_vacancies.sources import ecb
 
-    ads = _saved_ads()
-    if ads.empty:
+    from job_vacancies import ads as saved
+
+    frames = [saved.load(), saved.load(snapshots=saved.COMPANY_ADS)]
+    frames = [frame for frame in frames if not frame.empty]
+    if not frames:
         return
     try:
-        ecb.update(ads)
+        ecb.update(pd.concat(frames, ignore_index=True).drop_duplicates("id"))
     except (requests.RequestException, KeyError, ValueError) as error:
         # Only a help to read the tables: the next run tries again
         logger.warning("Exchange rates not updated (%s): salaries shown as published", error)
@@ -156,7 +212,6 @@ def _exchange_rates() -> None:
 def _companies(force: bool, build: bool = True) -> None:
     """Add the companies of the saved ads to companies.csv and classify the new ones."""
     from job_vacancies import companies
-    from job_vacancies.visualization import dashboards
 
     ads = _saved_ads()
     if ads.empty:
@@ -168,7 +223,7 @@ def _companies(force: bool, build: bool = True) -> None:
         # The sector is a bonus: a problem with the CSV must not lose the day's download
         logger.warning("Companies not updated (%s): the dashboard keeps the old sectors", error)
     if build:
-        dashboards.build_jooble()
+        _build_ads_dashboards()
 
 
 def _saved_ads() -> "pd.DataFrame":
@@ -190,7 +245,6 @@ def _skills(args: argparse.Namespace) -> None:
     """Add, list or suggest skills."""
     from job_vacancies import enrichment, skills
     from job_vacancies.text import normalize_text
-    from job_vacancies.visualization import dashboards
 
     ads = _saved_ads()
     if args.action == "add":
@@ -205,7 +259,7 @@ def _skills(args: argparse.Namespace) -> None:
             print(f"{skill.name} ({skill.family}) already exists. Synonyms: {synonyms}")
             # The file may have been edited by hand
             if not ads.empty:
-                dashboards.build_jooble()
+                _build_ads_dashboards()
             return
         print(f"Saved {skill.name} ({skill.family}). Synonyms: {synonyms}")
         if not ads.empty:
@@ -214,7 +268,7 @@ def _skills(args: argparse.Namespace) -> None:
             print(f"Found in {len(found)} of {len(ads)} ads")
             for title in found["title"].head(5):
                 print(f"  - {title}")
-            dashboards.build_jooble()
+            _build_ads_dashboards()
     elif args.action == "list":
         counts: Counter[str] = Counter()
         if not ads.empty:
@@ -240,7 +294,6 @@ def _skills(args: argparse.Namespace) -> None:
 def _sectors(args: argparse.Namespace) -> None:
     """Add, list or suggest company keywords with their sector."""
     from job_vacancies import companies, sector_keywords
-    from job_vacancies.visualization import dashboards
 
     if args.action == "add":
         try:
@@ -256,7 +309,7 @@ def _sectors(args: argparse.Namespace) -> None:
         for name in changed:
             print(f"  - {name}")
         if not _saved_ads().empty:
-            dashboards.build_jooble()
+            _build_ads_dashboards()
         return
     table = companies.load()
     if args.action == "list":
@@ -285,6 +338,104 @@ def _sectors(args: argparse.Namespace) -> None:
     pending = named[named["sector"] == companies.NOT_CLASSIFIED]["company"].value_counts()
     print(f"{len(pending)} companies without a sector")
     _print_table([(n, c) for n, c in pending.head(args.top).items()], ("COMPANY", "ADS"))
+
+
+def _choose(names: list[str]) -> list[int]:
+    """Ask which of several companies, by number.
+
+    Returns:
+        The chosen positions, from 0; empty if none.
+
+    Raises:
+        SystemExit: If nobody can answer (no terminal) or the answer is not valid.
+    """
+    for number, name in enumerate(names, start=1):
+        print(f"  {number}. {name}")
+    if not sys.stdin.isatty():
+        raise SystemExit("Several companies match: write a longer name or use --all")
+    answer = input("Which ones? Numbers separated by commas, 'all', or Enter for none: ").strip()
+    if answer.lower() == "all":
+        return list(range(len(names)))
+    numbers = [part.strip() for part in answer.split(",") if part.strip()]
+    if not all(n.isdecimal() and 1 <= int(n) <= len(names) for n in numbers):
+        raise SystemExit(f"Not a valid answer: {answer!r}. Nothing changed")
+    return sorted({int(n) - 1 for n in numbers})
+
+
+def _company(args: argparse.Namespace) -> None:
+    """List the companies, or mark and unmark the favorites."""
+    import pandas as pd
+
+    from job_vacancies import companies, favorites
+    from job_vacancies.text import normalize_text
+    from job_vacancies.visualization import favorites_page
+
+    table = favorites.add_favorite(favorites.with_saved(companies.load()))
+    table = table.sort_values("company", key=lambda names: names.map(normalize_text))
+    ads = _saved_ads()
+    if args.action == "list":
+        if args.filter:
+            table = favorites.search(table, args.filter)
+        if args.favorites:
+            table = table[table["favorite"]]
+        counts: dict[object, int] = {}
+        if not ads.empty:
+            counts = companies.add_sector(ads, table)["company"].value_counts().to_dict()
+        rows: list[tuple[object, ...]] = [
+            (r["company"], counts.get(r["company"], 0), r["sector"], "yes" if r["favorite"] else "")
+            for r in table.to_dict("records")
+        ]
+        _print_table(rows, ("COMPANY", "ADS", "SECTOR", "FAVORITE"))
+        print(f"\n{len(rows)} companies, {int(table['favorite'].sum())} favorites")
+        return
+
+    marking = args.action == "favorite"
+    found = favorites.search(table, args.name)
+    group = args.group if marking else ""
+    if found.empty and group:
+        # A name that no saved ad has yet, but the company uses in others
+        name = " ".join(args.name.split())
+        row = {"company": name, "key": companies.normalize_company(name), "aliases": name}
+        found = pd.DataFrame([{**row, "sector": companies.NOT_CLASSIFIED, "favorite": False}])
+    if found.empty:
+        raise SystemExit(f"No company matches {args.name!r}. See invoke company.list")
+    if marking:
+        # The employer behind the ads of a recruiter is unknown: it cannot be a target
+        recruiters = found["sector"] == companies.RECRUITER
+        for name in found.loc[recruiters, "company"]:
+            print(f"{name} is a recruiter: it cannot be a favorite")
+        found = found[~recruiters]
+    # With a group, also those already marked: it moves them to it
+    pending = found if group else found[found["favorite"] != marking]
+    if pending.empty:
+        for name in found["company"]:
+            print(f"{name} is {'already' if marking else 'not'} a favorite")
+    else:
+        if len(pending) > 1 and not args.all:
+            print(f"{len(pending)} companies match {args.name!r}:")
+            pending = pending.iloc[_choose(pending["company"].tolist())]
+        if pending.empty:
+            print("Nothing changed")
+            return
+        if marking:
+            favorites.mark(pending, group=group)
+        else:
+            favorites.unmark(pending)
+        saved = favorites.load().set_index("company")["group"]
+        for name in pending["company"]:
+            if not marking:
+                print(f"{name}: no longer a favorite")
+            else:
+                other = "" if saved.get(name, name) == name else f", as part of {saved[name]}"
+                print(f"{name}: marked as favorite{other}")
+        if marking:
+            try:
+                _collect_favorites(groups=sorted(set(saved.reindex(pending["company"]).dropna())))
+                _exchange_rates()
+            except RuntimeError as error:
+                # Missing API key: the mark is saved anyway
+                logger.warning("Vacancies not downloaded: %s", error)
+    favorites_page.build()
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -317,10 +468,14 @@ def main(argv: list[str] | None = None) -> None:
         _skills(args)
     elif args.command == "sectors":
         _sectors(args)
+    elif args.command == "company":
+        _company(args)
     elif args.command == "dashboards":
-        from job_vacancies.visualization import dashboards
+        from job_vacancies.visualization import dashboards, favorites_page
 
         if args.which in ("history", "all"):
             dashboards.build_history()
         if args.which in ("jooble", "all"):
             dashboards.build_jooble()
+        if args.which in ("favorites", "all"):
+            favorites_page.build()

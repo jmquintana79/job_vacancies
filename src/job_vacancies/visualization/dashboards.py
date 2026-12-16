@@ -749,6 +749,65 @@ def _band_bars(
     return fig
 
 
+def _salary_cell(row: pd.Series) -> str:
+    """Salary as published, with its band or its euros."""
+    if pd.isna(row["salary"]):
+        return ""
+    if isinstance(row.get("salary_eur"), str):
+        return html.escape(f"{row['salary_eur']} ({row['salary']})")
+    parsed = "" if pd.isna(row["salary_annual"]) else f" ({row['salary_band']})"
+    return html.escape(str(row["salary"])) + parsed
+
+
+def _salary_filter(row: pd.Series) -> str:
+    """Filter by band: nearly every published salary is different."""
+    if pd.isna(row["salary"]):
+        return ""
+    if currency.foreign_currency(row["salary"]):
+        return "otra moneda"
+    unparsed = pd.isna(row["salary_annual"])
+    return html.escape("sin banda" if unparsed else str(row["salary_band"]))
+
+
+def _day(value: object) -> str:
+    """Date as ``YYYY-MM-DD``, empty if missing."""
+    return "" if pd.isna(value) else pd.Timestamp(str(value)).strftime("%Y-%m-%d")
+
+
+def _ads_table(ads: pd.DataFrame, with_level: bool = False) -> str:
+    """Table of ads with links, in the order given.
+
+    Args:
+        ads: Enriched ads with ``sector`` and ``area``.
+        with_level: Add the column of the level, for a table that mixes them.
+    """
+    rows = "".join(
+        "<tr>"
+        f"<td class='day'>{_day(r['updated'])}</td>"
+        f"<td><a href='{html.escape(str(r['link']))}' target='_blank' rel='noopener'>"
+        f"{html.escape(str(r['title']))}</a></td>"
+        f"<td>{'' if pd.isna(r['company']) else html.escape(str(r['company']))}</td>"
+        f"<td>{'' if pd.isna(r['company']) else html.escape(str(r['sector']))}</td>"
+        f"<td title='{'' if pd.isna(r['location']) else html.escape(str(r['location']))}'>"
+        f"{html.escape(str(r['area']))}</td>"
+        f"<td>{html.escape(str(r['role']))}</td>"
+        + (f"<td>{SENIORITY_NAMES[r['seniority']].split(' / ')[0]}</td>" if with_level else "")
+        + f"<td data-v='{html.escape('|'.join(r['skills']))}'>"
+        f"{html.escape(', '.join(r['skills']))}</td>"
+        f"<td data-v='{_salary_filter(r)}'>{_salary_cell(r)}</td>"
+        "</tr>"
+        for _, r in ads.iterrows()
+    )
+    return (
+        "<table class='ads'><thead><tr><th>Fecha</th><th>Puesto</th><th>Empresa</th>"
+        "<th>Sector</th><th>Ubicación</th><th>Rol</th>"
+        + ("<th>Nivel</th>" if with_level else "")
+        + "<th>Skills</th><th>Salario</th></tr></thead><tbody>"
+        + rows
+        + "</tbody></table>"
+    )
+
+
 def jooble_section(
     ads: pd.DataFrame, company_table: pd.DataFrame | None = None
 ) -> tuple[list[tuple[str, list[go.Figure]]], list[str], dict[str, str], go.Figure]:
@@ -901,50 +960,6 @@ def jooble_section(
     def _level_cells(row: pd.Series) -> str:
         return "".join(f"<td>{int(row[level])}</td>" for level in SENIORITY_ORDER)
 
-    def _salary_cell(row: pd.Series) -> str:
-        if pd.isna(row["salary"]):
-            return ""
-        if isinstance(row.get("salary_eur"), str):
-            return html.escape(f"{row['salary_eur']} ({row['salary']})")
-        parsed = "" if pd.isna(row["salary_annual"]) else f" ({row['salary_band']})"
-        return html.escape(str(row["salary"])) + parsed
-
-    def _salary_filter(row: pd.Series) -> str:
-        """Filter by band: nearly every published salary is different."""
-        if pd.isna(row["salary"]):
-            return ""
-        if currency.foreign_currency(row["salary"]):
-            return "otra moneda"
-        unparsed = pd.isna(row["salary_annual"])
-        return html.escape("sin banda" if unparsed else str(row["salary_band"]))
-
-    def _day(value: object) -> str:
-        return "" if pd.isna(value) else pd.Timestamp(str(value)).strftime("%Y-%m-%d")
-
-    def _level_table(level_ads: pd.DataFrame) -> str:
-        rows = "".join(
-            "<tr>"
-            f"<td class='day'>{_day(r['updated'])}</td>"
-            f"<td><a href='{html.escape(str(r['link']))}' target='_blank' rel='noopener'>"
-            f"{html.escape(str(r['title']))}</a></td>"
-            f"<td>{'' if pd.isna(r['company']) else html.escape(str(r['company']))}</td>"
-            f"<td>{'' if pd.isna(r['company']) else html.escape(str(r['sector']))}</td>"
-            f"<td title='{'' if pd.isna(r['location']) else html.escape(str(r['location']))}'>"
-            f"{html.escape(str(r['area']))}</td>"
-            f"<td>{html.escape(str(r['role']))}</td>"
-            f"<td data-v='{html.escape('|'.join(r['skills']))}'>"
-            f"{html.escape(', '.join(r['skills']))}</td>"
-            f"<td data-v='{_salary_filter(r)}'>{_salary_cell(r)}</td>"
-            "</tr>"
-            for _, r in level_ads.iterrows()
-        )
-        return (
-            "<table class='ads'><thead><tr><th>Fecha</th><th>Puesto</th><th>Empresa</th>"
-            "<th>Sector</th><th>Ubicación</th><th>Rol</th><th>Skills</th><th>Salario</th></tr></thead><tbody>"
-            + rows
-            + "</tbody></table>"
-        )
-
     # The user is not looking for junior jobs: they count in the charts but are not listed
     listed = every_ad[
         every_ad["role"].isin(analysis.DATA_SCIENCE_ROLES) & (every_ad["seniority"] != "junior")
@@ -970,7 +985,7 @@ def jooble_section(
             ads_tables += (
                 f"<details class='level' open><summary>{SENIORITY_NAMES[level]} "
                 f"<span>{_fmt(len(level_ads))} ofertas</span></summary>"
-                f"<div class='tablewrap fit10'>{_level_table(level_ads)}</div></details>"
+                f"<div class='tablewrap fit10'>{_ads_table(level_ads)}</div></details>"
             )
 
     ranking = analysis.company_ranking(ds, SENIORITY_ORDER)
