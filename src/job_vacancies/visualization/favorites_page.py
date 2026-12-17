@@ -415,24 +415,25 @@ def build_page(
         )
         page.charts(market, pairs=[(0, 1)] if len(market) == 2 else [])
 
+    # Only the target roles, also in the total: among every job of a company they are so few that
+    # the shares would all be close to zero
+    target = madrid[madrid["role"].isin(analysis.DATA_SCIENCE_ROLES)]
+    criterion = "data scientist, ML/AI engineer y data analyst"
     page.add("<h2 id='puestos'>Puestos y niveles</h2>")
-    roles = [role for role in base.ROLE_ORDER if role != enrichment.OTHER_ROLE]
-    with_level = madrid[madrid["seniority"] != enrichment.NOT_STATED]
-    levels = [level for level in base.SENIORITY_ORDER if level != enrichment.NOT_STATED]
     page.charts(
         [
             _share_chart(
-                madrid, order, "role", roles,
+                target, order, "role", list(analysis.DATA_SCIENCE_ROLES),
                 base._counter(
-                    "Puestos de datos: % de las vacantes de cada empresa",
-                    int(madrid["role"].isin(roles).sum()), total, "el resto son de otros puestos",
+                    "Puestos: % de las vacantes de tus roles en cada empresa",
+                    len(target), total, criterion,
                 ),
             ),
             _share_chart(
-                with_level, order, "seniority", levels,
+                target, order, "seniority", base.SENIORITY_ORDER,
                 base._counter(
-                    "Nivel: % de las vacantes de cada empresa",
-                    len(with_level), total, "las que dicen el nivel, de cualquier puesto",
+                    "Nivel: % de las vacantes de tus roles en cada empresa",
+                    len(target), total, criterion,
                 ),
                 base.SENIORITY_NAMES,
             ),

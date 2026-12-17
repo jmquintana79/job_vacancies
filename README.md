@@ -93,7 +93,9 @@ se leen igual con dos favoritas que con veinte:
   de remoto o híbrido, con el salario mediano.
 - **Cuándo contratan**: vacantes por mes del año (media de los años completos) y por año. Debajo, la
   estacionalidad de todo el mercado (Indeed en España, INE en Madrid) como referencia.
-- **Puestos y niveles**, **skills** y **salarios** de cada empresa.
+- **Puestos y niveles**: cómo se reparten las vacantes de tus roles en cada empresa (el porcentaje es
+  sobre esas vacantes, no sobre el total).
+- **Skills** y **salarios** de cada empresa, con vacantes de cualquier puesto.
 - **Ofertas** de tus roles, sin las junior, de la más reciente a la más antigua.
 
 **No se versiona** (está en `.gitignore`): es privado.
@@ -377,6 +379,7 @@ invoke dev.test --slow      # incluye las descargas reales
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 0.9.1 | 2026-12-17 | Empresas favoritas: los porcentajes de puestos y niveles se calculan solo sobre las vacantes de tus roles |
 | 0.9.0 | 2026-12-16 | Empresas favoritas (`invoke company.list / favorite / unfavorite`): lista privada, descarga de todas sus vacantes en Madrid y dashboard propio con sus ofertas, cuándo contratan y una comparación entre ellas; «Ingeniero/a Industrial» ya no cuenta como ML/AI engineer |
 | 0.8.3 | 2026-12-15 | Se descartan las ofertas pagadas por hora y quedan sin salario las que publican un importe por día o de menos de 1.000 € al mes; las ofertas junior ya no se listan en las tablas por nivel |
 | 0.8.2 | 2026-12-15 | Tablas de ofertas: los salarios en otra moneda se muestran también en euros, con el cambio del BCE del día de publicación, y siguen fuera de las gráficas |

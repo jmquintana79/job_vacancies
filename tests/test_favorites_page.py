@@ -142,3 +142,34 @@ def test_page_without_favorites(tmp_path: Path) -> None:
     assert "company.favorite" in path.read_text("utf-8")
     path = page.build_page(pd.DataFrame(), {"ACME": ["ACME"]}, path, today=TODAY)
     assert "collect.daily" in path.read_text("utf-8")
+
+
+def test_roles_and_levels_are_shares_of_the_target_vacancies(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    used: dict[str, pd.DataFrame] = {}
+    original = analysis.share_by_company
+
+    def _record(
+        ads: pd.DataFrame, names: list[str], column: str, values: list[str]
+    ) -> tuple[pd.DataFrame, pd.DataFrame]:
+        share, counts = original(ads, names, column, values)
+        used[column] = share.copy()  # the chart renames the rows of the one it gets
+        return share, counts
+
+    monkeypatch.setattr(analysis, "share_by_company", _record)
+    rows: list[tuple[str, str, str | None]] = [
+        ("ACME", "Senior Data Scientist", "2027-01-05"),
+        ("ACME", "Data Analyst", "2027-01-05"),
+        ("ACME", "Data Engineer", "2027-01-05"),
+        *[("ACME", f"Senior Driver {i}", "2027-01-05") for i in range(20)],
+    ]
+    names = {"ACME": ["ACME"]}
+    ads = page.favorite_ads(_ads(rows), pd.DataFrame(), names)
+    page.build_page(ads, names, tmp_path / "favorites.html", today=TODAY)
+    assert used["role"].loc["ACME"].to_dict() == {
+        "data scientist": 50,
+        "ML/AI engineer": 0,
+        "data analyst": 50,
+    }
+    assert used["seniority"].loc["ACME", ["senior", enrichment.NOT_STATED]].tolist() == [50, 50]
