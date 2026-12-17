@@ -41,8 +41,21 @@ class Term:
 
 # %% DICTIONARIES
 
+_DATA_ANALYST = r"\b(data analyst|analistas? de datos)"
+_MANAGEMENT = (
+    r"scrum master|\bagile (delivery|coach|lead)|delivery (lead|leader|manager)|product owner"
+    r"|\bpmo\b|(project|program(me)?|portfolio|product) manager|(jef[ea]|gestora?) de proyectos?"
+)
+
 # Checked in this order: the first match wins ("ML engineer" before "engineer")
 ROLES: tuple[Term, ...] = (
+    Term(
+        # First: "Data & Analytics" or "AI Platform" is then the team, not the job
+        "gestión de proyectos",
+        _MANAGEMENT,
+        "Scrum Master, product owner, project / product / portfolio manager, PMO, jefe/a de "
+        "proyecto",
+    ),
     Term(
         "data scientist",
         r"data scien|cientific[oa]s?(/a)? de datos|ciencia de datos",
@@ -68,8 +81,15 @@ ROLES: tuple[Term, ...] = (
     ),
     Term(
         "BI",
-        r"\bbi\b|business intelligence|power ?bi|tableau|qlik",
-        "BI, business intelligence, Power BI developer",
+        # A data analyst who uses Power BI is a data analyst
+        rf"^(?!.*{_DATA_ANALYST}).*(\bbi\b|business intelligence|power ?bi|tableau|qlik"
+        r"|oracle analytics|\bobiee\b|\blooker\b|quicksight|microstrategy)",
+        "BI, business intelligence, Power BI developer (no: data analyst con Power BI)",
+    ),
+    Term(
+        "business analyst",
+        rf"^(?!.*{_DATA_ANALYST}).*(business analysts?\b|analista de negocio)",
+        "business analyst, analista de negocio",
     ),
     Term(
         "data analyst",
@@ -80,21 +100,33 @@ ROLES: tuple[Term, ...] = (
         r"(?!(?!.*\b(data|datos)\b).*(analistas? de sistemas|analista operacional|"
         r"(systems|application|application support|operations) analyst|\breport(ing)?\b))"
         r".*(analyst|analista|analytics)",
-        "data analyst, analista de datos, analytics (no: analista programador, funcional, de "
-        "sistemas o de reporting financiero)",
+        "data analyst, analista de datos, analytics (no: otros analistas sin relación con datos, ni "
+        "«Data & Analytics» como nombre del equipo en un puesto de ingeniería o planificación)",
     ),
 )
 
-# An "analyst" or an "architect" found by the searches of data jobs nearly always works with data.
-# Among every job of a company most do not ("Internal Audit Analyst", "Software Architect"), so
-# there the ad has to mention data
-_DOUBTFUL_ROLES = ("data analyst", "data architect")
+# "Analyst" is in the title of many jobs that do not work with data ("Internal Audit Analyst"): the
+# ad has to mention data. The architects of the searches of data jobs are nearly always of data,
+# but not those found among every job of a company
 _DATA_TITLE = re.compile(
     r"\b(data|datos|analytics|analitica|insights?|quant\w*|bi|business intelligence|ai|ia"
     r"|artificial intelligence|inteligencia artificial|machine learning|sql|python)\b"
 )
 _DATA_SNIPPET = re.compile(
     r"\b(sql|python|power ?bi|tableau|data analy\w+|analisis de datos|machine learning)\b"
+)
+
+# Other jobs in a title that has "analytics" but no analyst: there it is the name of the team
+_ANALYST = re.compile(r"\banalysts?\b|\banalistas?\b")
+_ANALYTICS_JOB = re.compile(r"data analytics|analytics (specialist|consultant|expert|intern\w*)")
+_OTHER_JOB = re.compile(
+    r"\b(engineer(ing)?|developer|architect|lead|leader|head|manager|director|planning|programme)\b"
+)
+
+# The job that the text says is open, when it is not the one that the title suggests
+_WANTED = re.compile(
+    r"\b(seek\w*|busca\w*|looking for|opportunity for)\b[^.]{0,60}?"
+    rf"(?:(?P<management>{_MANAGEMENT})|(?P<business>business analyst))"
 )
 
 # The most senior match wins: "Senior / Lead" is lead
@@ -304,6 +336,41 @@ def band(value: float | None, bands: tuple[tuple[str, float], ...]) -> str:
 # %% TABLE
 
 
+def classify_role(title: str, snippet: str) -> str:
+    """Role of an ad.
+
+    It comes from the title, since the snippet often names other roles. The snippet only corrects
+    the titles that mislead: those of the team ("Agile Delivery Leader - Data & Analytics") and
+    the analysts of other things.
+
+    Args:
+        title: Normalized title.
+        snippet: Normalized snippet.
+
+    Returns:
+        A name of :data:`ROLES`, or :data:`OTHER_ROLE`.
+    """
+    role = first_match(ROLES, title)
+    if role == NOT_STATED:
+        return OTHER_ROLE
+    if role not in ("data analyst", "ML/AI engineer") or re.search(_DATA_ANALYST, title):
+        return role
+    wanted = _WANTED.search(snippet)
+    if wanted and wanted["management"]:
+        return "gestión de proyectos"
+    if role != "data analyst":
+        return role
+    if wanted:
+        return "business analyst"
+    if _ANALYST.search(title):
+        signals = (_DATA_TITLE.search(title), _DATA_SNIPPET.search(snippet))
+    else:
+        signals = (_ANALYTICS_JOB.search(title), _ANALYST.search(snippet))
+        if not _OTHER_JOB.search(title):
+            return role
+    return role if any(signals) else OTHER_ROLE
+
+
 def enrich(ads: pd.DataFrame) -> pd.DataFrame:
     """Add the derived columns to a table of ads.
 
@@ -319,8 +386,7 @@ def enrich(ads: pd.DataFrame) -> pd.DataFrame:
     titles = out["title"].fillna("").astype(str).map(normalize_text)
     snippets = out["snippet"].fillna("").astype(str).map(normalize_text)
     texts = titles + " " + snippets
-    # The role comes from the title only: the snippet often names other roles
-    out["role"] = titles.map(lambda t: first_match(ROLES, t)).replace(NOT_STATED, OTHER_ROLE)
+    out["role"] = [classify_role(t, s) for t, s in zip(titles, snippets, strict=True)]
     seniority = titles.map(lambda t: first_match(SENIORITIES, t))
     out["seniority"] = seniority.where(seniority != NOT_STATED, snippets.map(snippet_seniority))
     out["work_mode"] = texts.map(lambda t: first_match(WORK_MODES, t))
@@ -337,8 +403,8 @@ def enrich(ads: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def confirm_data_roles(ads: pd.DataFrame) -> pd.DataFrame:
-    """Keep the roles of data analyst and architect only in the ads that mention data.
+def confirm_architects(ads: pd.DataFrame) -> pd.DataFrame:
+    """Keep the role of data architect only in the ads that mention data.
 
     For the ads that do not come from a search of data jobs (every job of a company).
 
@@ -346,12 +412,12 @@ def confirm_data_roles(ads: pd.DataFrame) -> pd.DataFrame:
         ads: Enriched ads.
 
     Returns:
-        A copy where the other analysts and architects have the role :data:`OTHER_ROLE`.
+        A copy where the other architects have the role :data:`OTHER_ROLE`.
     """
-    data = ads["title"].fillna("").map(
-        lambda title: _DATA_TITLE.search(normalize_text(title)) is not None
-    ) | ads["snippet"].fillna("").map(
-        lambda snippet: _DATA_SNIPPET.search(normalize_text(snippet)) is not None
-    )
-    doubtful = ads["role"].isin(_DOUBTFUL_ROLES) & ~data.astype(bool)
+    data = [
+        _DATA_TITLE.search(normalize_text(str(title))) is not None
+        or _DATA_SNIPPET.search(normalize_text(str(snippet))) is not None
+        for title, snippet in zip(ads["title"], ads["snippet"], strict=True)
+    ]
+    doubtful = (ads["role"] == "data architect") & ~pd.Series(data, index=ads.index, dtype=bool)
     return ads.assign(role=ads["role"].mask(doubtful, OTHER_ROLE))

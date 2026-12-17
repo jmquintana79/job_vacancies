@@ -129,7 +129,7 @@ ellos.
 
 | Columna | Valores | De dónde sale |
 | --- | --- | --- |
-| `role` | data scientist, ML/AI engineer, data engineer, data architect, BI, data analyst, otros | Título |
+| `role` | data scientist, ML/AI engineer, data engineer, data architect, BI, data analyst, business analyst, gestión de proyectos, otros | Título; el extracto solo corrige los títulos que engañan («Agile Delivery Leader - Data & Analytics» es un Scrum Master) |
 | `seniority` | principal, lead, senior, medio, junior, sin dato | Título; si no lo dice, extracto (solo senior, medio y junior junto al nombre del puesto) |
 | `work_mode` | híbrido, remoto, presencial, sin dato | Título y extracto |
 | `skills` | Lista de skills de `reference/skills.csv`, por familia: lenguajes, ML / IA, ingeniería de datos, cloud, BI, MLOps, idiomas y dominio (el tema del trabajo, como ciberseguridad) | Título y extracto |
@@ -238,8 +238,10 @@ invoke company.unfavorite "santander"   # desmarca
 - Un mes o un año está **completo** si la empresa se ha seguido desde su primer día. De los demás
   solo se conocen las vacantes que seguían abiertas en la primera descarga: salen en gris. No hay
   histórico anterior por empresa en ninguna fuente gratuita que conozcamos.
-- Al mirar todos los puestos, un «analyst» o un «architect» solo cuenta como puesto de datos si la
-  oferta habla de datos (`enrichment.confirm_data_roles`).
+- Al mirar todos los puestos, un «architect» solo cuenta como puesto de datos si la oferta habla de
+  datos (`enrichment.confirm_architects`).
+- Algunos portales publican ofertas con el nombre de otra empresa. Si el extracto empieza nombrando a
+  una distinta («X is seeking...»), la oferta no cuenta para la favorita (`employers.py`).
 
 ## Comandos
 
@@ -340,6 +342,7 @@ src/job_vacancies/
     config/          rutas del proyecto (data/, dashboards/)
     sources/         un módulo por fuente: indeed, eurostat, ine, jooble, jooble_companies, ecb
     favorites.py     empresas favoritas (lista privada, en data/)
+    employers.py     empresa que nombra el texto de la oferta, si no es la publicada
     ads.py           lectura de las ofertas guardadas, ya filtradas
     salary_rules.py  salarios por hora (se descartan) y dudosos (en blanco)
     currency.py      salarios en otra moneda, convertidos a euros para las tablas
@@ -379,6 +382,7 @@ invoke dev.test --slow      # incluye las descargas reales
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 0.9.2 | 2026-12-17 | Roles más fiables: «Data & Analytics» como nombre del equipo ya no cuenta como data analyst, roles nuevos «business analyst» y «gestión de proyectos», y un data analyst que usa Power BI deja de contar como BI; en las favoritas se descartan las ofertas cuyo texto nombra a otra empresa |
 | 0.9.1 | 2026-12-17 | Empresas favoritas: los porcentajes de puestos y niveles se calculan solo sobre las vacantes de tus roles |
 | 0.9.0 | 2026-12-16 | Empresas favoritas (`invoke company.list / favorite / unfavorite`): lista privada, descarga de todas sus vacantes en Madrid y dashboard propio con sus ofertas, cuándo contratan y una comparación entre ellas; «Ingeniero/a Industrial» ya no cuenta como ML/AI engineer |
 | 0.8.3 | 2026-12-15 | Se descartan las ofertas pagadas por hora y quedan sin salario las que publican un importe por día o de menos de 1.000 € al mes; las ofertas junior ya no se listan en las tablas por nivel |

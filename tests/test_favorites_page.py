@@ -102,7 +102,15 @@ def test_month_profile_is_the_mean_of_the_complete_years() -> None:
 )
 def test_roles_among_every_job(title: str, snippet: str, role: str) -> None:
     ads = enrichment.enrich(_ads([("ACME", title, "2026-12-10")], snippet=snippet))
-    assert enrichment.confirm_data_roles(ads).loc[0, "role"] == role
+    assert enrichment.confirm_architects(ads).loc[0, "role"] == role
+
+
+def test_ads_of_other_companies_are_left_out() -> None:
+    own = _ads([("ACME", "Data Analyst", "2026-12-10"), ("ACME", "Driver", "2026-12-10")])
+    own["snippet"] = ["Initech is seeking a Data Analyst", "ACME Spain is seeking a driver"]
+    found = page.favorite_ads(own, own.iloc[:0], {"ACME": ["ACME"]})
+    assert found["title"].tolist() == ["Driver"]
+    assert page.favorite_ads(own.iloc[:1], own.iloc[:0], {"ACME": ["ACME"]}).empty
 
 
 def test_favorite_ads_joins_both_downloads() -> None:

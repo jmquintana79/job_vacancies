@@ -151,3 +151,32 @@ def test_seniority_falls_back_to_snippet(title: str, snippet: str, level: str) -
 def test_data_analyst_leaves_out_other_analysts(title: str, role: str) -> None:
     ads = pd.DataFrame({"title": [title], "snippet": [""], "salary": [None]})
     assert e.enrich(ads)["role"].iloc[0] == role
+
+
+@pytest.mark.parametrize(
+    ("title", "snippet", "role"),
+    [
+        ("Agile Delivery Leader - Data & Analytics", "", "gestión de proyectos"),
+        (
+            "Enterprise AI & Data Lead",
+            "ACME is seeking a Portfolio Manager",
+            "gestión de proyectos",
+        ),
+        ("AI Platform Product Owner", "", "gestión de proyectos"),
+        ("Data & Analytics Business Analyst", "", "business analyst"),
+        ("Energy Optimization Analyst", "ACME seeks a Business Analyst", "business analyst"),
+        ("Predictive Analytics & Systems Engineer", "", "otros"),
+        ("AI & Analytics Lead", "", "otros"),
+        ("AI & Analytics Lead", "An experienced data analyst is sought", "data analyst"),
+        ("Data Analytics Internship", "", "data analyst"),
+        ("Deal Desk Analyst", "", "otros"),
+        ("Data Analyst / Power BI Developer", "", "data analyst"),
+        ("Analista de Datos | Oracle Analytics Cloud", "", "data analyst"),
+        ("Power BI Developer", "", "BI"),
+        ("Analista Técnico (Oracle Analytics Cloud)", "", "BI"),
+        ("Data Scientist", "You will work with the product owner", "data scientist"),
+    ],
+)
+def test_team_names_do_not_decide_the_role(title: str, snippet: str, role: str) -> None:
+    ads = pd.DataFrame({"title": [title], "snippet": [snippet], "salary": [None]})
+    assert e.enrich(ads)["role"].iloc[0] == role

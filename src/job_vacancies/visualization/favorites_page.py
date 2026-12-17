@@ -16,7 +16,7 @@ import pandas as pd
 import plotly.graph_objects as go
 
 from job_vacancies import ads as saved_ads
-from job_vacancies import analysis, companies, enrichment, favorites, remote
+from job_vacancies import analysis, companies, employers, enrichment, favorites, remote
 from job_vacancies.config import DASHBOARDS_DIR, source_dir
 from job_vacancies.sources import jooble_companies
 from job_vacancies.text import normalize_text
@@ -304,12 +304,24 @@ def favorite_ads(
     found = favorites.add_group(pd.concat(frames, ignore_index=True).drop_duplicates("id"), names)
     if found.empty:
         return pd.DataFrame()
+    # Before joining the copies: one under the right company may exist
+    wrong = [
+        employers.is_other_company(snippet, names[company])
+        for snippet, company in zip(found["snippet"], found["company"], strict=True)
+    ]
+    if any(wrong):
+        logger.info(
+            "%d ads of the favorites left out: their text names another company", sum(wrong)
+        )
+    found = found[[not other for other in wrong]]
+    if found.empty:
+        return pd.DataFrame()
     found = remote.add_area(found.reset_index(drop=True))
     # Separately, so that the remote copy of an ad does not hide the one of Madrid
     madrid = found["area"] == remote.MADRID
     unique = [analysis.unique_vacancies(found[part]) for part in (madrid, ~madrid)]
     joined = pd.concat([part for part in unique if not part.empty], ignore_index=True)
-    return enrichment.confirm_data_roles(enrichment.enrich(joined))
+    return enrichment.confirm_architects(enrichment.enrich(joined))
 
 
 def build_page(
@@ -378,7 +390,7 @@ def build_page(
         f"<h2 id='resumen'>Comparación de {len(order)} empresas</h2>"
         f"<p class='source'>{base._fmt(total)} vacantes en la Comunidad de Madrid de cualquier "
         "puesto, sin contar las copias de la misma vacante en otros portales o con otro nombre de "
-        "la empresa. «De tus roles» son las de data scientist, ML/AI engineer y data analyst. "
+        "la empresa, ni las ofertas cuyo texto nombra a otra empresa. «De tus roles» son las de data scientist, ML/AI engineer y data analyst. "
         "«Senior o más» y «Remoto o híbrido» se calculan sobre las vacantes que dicen el nivel o "
         f"la modalidad. En gris, muestra baja (menos de {analysis.LOW_SAMPLE_ADS}). Pasa el ratón "
         "por una empresa para ver los nombres que agrupa.</p>"

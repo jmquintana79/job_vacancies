@@ -485,7 +485,13 @@ SENIORITY_NAMES = {
     "junior": "Junior",
     enrichment.NOT_STATED: "Desconocido",
 }
-ROLE_ORDER = [term.name for term in enrichment.ROLES] + [enrichment.OTHER_ROLE]
+# The roles that are not about data go last, although the dictionary checks one of them first
+_OTHER_PROFILES = ["business analyst", "gestión de proyectos"]
+ROLE_ORDER = [
+    *(term.name for term in enrichment.ROLES if term.name not in _OTHER_PROFILES),
+    *_OTHER_PROFILES,
+    enrichment.OTHER_ROLE,
+]
 
 
 def _counter(title: str, used: int, total: int, criterion: str) -> str:
@@ -1084,7 +1090,7 @@ def taxonomy_legend() -> str:
     return (
         "<p>Cada oferta solo trae título y un extracto de unas 270 letras. Las columnas se "
         "deducen buscando sinónimos (en inglés y en español, sin tildes ni mayúsculas) y se "
-        "unifican en un valor canónico. El <b>rol</b> sale solo del título; el "
+        "unifican en un valor canónico. El <b>rol</b> sale del título, y el extracto solo corrige los engañosos; el "
         "<b>nivel</b>, del título y, si no lo dice, del extracto (solo senior, medio y junior "
         "junto al nombre del puesto); <b>modalidad, skills y experiencia</b>, del título y el "
         "extracto. Si nada coincide, "
