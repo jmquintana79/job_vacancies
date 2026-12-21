@@ -4,7 +4,7 @@
 
 [tool.poetry]
 name = "job-vacancies"
-version = "0.9.2"
+version = "0.9.3"
 description = "Collection and analysis of job vacancies in Madrid, current and historical"
 authors = ["Juan Quintana"]
 readme = "README.md"

@@ -286,6 +286,14 @@ ubicación con las reglas de [`remote.py`](src/job_vacancies/remote.py):
 Estas ofertas solo salen en las tablas de ofertas por nivel. Las gráficas y las tablas de sectores y
 empresas describen el mercado de Madrid, y una muestra filtrada de remotas las sesgaría.
 
+### Ofertas sin empresa y descartadas a mano
+
+Las ofertas **sin nombre de empresa** no salen en ningún dashboard: no se sabe quién contrata y
+muchas son copias de otras que sí lo dicen. Para descartar una oferta concreta, añade su `id` (el
+número final de su enlace de Jooble, con el signo menos si lo lleva) a
+[`reference/excluded_ads.csv`](reference/excluded_ads.csv). En ambos casos la oferta sigue en los
+datos descargados, para que las siguientes recogidas la reconozcan y no la traigan de nuevo.
+
 ### Salarios por hora, por día o demasiado bajos
 
 - Las ofertas que pagan **por hora** se descartan, al descargar y al leer lo ya guardado.
@@ -360,7 +368,8 @@ src/job_vacancies/
     storage.py       parquet y snapshots diarios
     scripts.py       CLI job-vacancies
 data/                descargas y estado (no se versiona)
-reference/           tablas de referencia editables a mano (companies, skills, sector_keywords)
+reference/           tablas de referencia editables a mano (companies, skills, sector_keywords,
+                     excluded_ads: ofertas descartadas por id, que no salen en ningún dashboard)
 dashboards/          dashboards HTML
 notebooks/           análisis exploratorios
 tasks/               tareas de invoke
@@ -382,6 +391,7 @@ invoke dev.test --slow      # incluye las descargas reales
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 0.9.3 | 2026-12-21 | Las ofertas sin nombre de empresa dejan de salir en los dashboards, y se puede descartar una oferta concreta en `reference/excluded_ads.csv` |
 | 0.9.2 | 2026-12-17 | Roles más fiables: «Data & Analytics» como nombre del equipo ya no cuenta como data analyst, roles nuevos «business analyst» y «gestión de proyectos», y un data analyst que usa Power BI deja de contar como BI; en las favoritas se descartan las ofertas cuyo texto nombra a otra empresa |
 | 0.9.1 | 2026-12-17 | Empresas favoritas: los porcentajes de puestos y niveles se calculan solo sobre las vacantes de tus roles |
 | 0.9.0 | 2026-12-16 | Empresas favoritas (`invoke company.list / favorite / unfavorite`): lista privada, descarga de todas sus vacantes en Madrid y dashboard propio con sus ofertas, cuándo contratan y una comparación entre ellas; «Ingeniero/a Industrial» ya no cuenta como ML/AI engineer |
