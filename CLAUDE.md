@@ -26,9 +26,13 @@ Recopilación de vacantes de empleo en Madrid, actuales e históricas, para aná
   vez en cuando) e `invoke collect.daily` (Jooble; incremental, hasta a diario). Cada una genera
   su propio dashboard (`historico_vacantes.html` y `ofertas_jooble.html`). Las comprobaciones de
   frescura y cuota están en `freshness.py`, `history.py` y `sources/jooble.py`: no las quites.
-- Las áreas (datos e IA, ciberseguridad y las dos a la vez; `areas.py`) se muestran siempre separadas,
-  por decisión del usuario: no las sumes en una gráfica ni en un ranking. Lo que encuentra la
+- Las áreas (datos e IA, y ciberseguridad; `areas.py`) se muestran siempre separadas, por decisión del
+  usuario: no las sumes en una gráfica ni en un ranking. Las ofertas que juntan las dos van dentro de
+  ciberseguridad con la etiqueta «ciber + datos», y en su propia tabla al final de la página. Lo que encuentra la
   búsqueda de ciberseguridad y no es de ninguna área es ruido y no cuenta.
+- Los caminos profesionales que compara el usuario (arquitecto de IA, líder de DS y líder de IA) están
+  en `careers.py`: cada oferta va a uno solo y las copias cuentan una vez. Con tan pocas ofertas, no los
+  cruces con las skills una a una ni en los mapas de calor de favoritas.
 - Las ofertas de empresas que buscan expertos para entrenar IA (`ai_training.py`,
   `reference/ai_training.csv`) se etiquetan y se ocultan por defecto en las tablas: no las borres.
 - Los salarios en otra moneda (`currency.py`, cambio del BCE en `sources/ecb.py`) solo se convierten

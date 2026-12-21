@@ -1,7 +1,8 @@
-"""Professional areas of the user, studied apart: data and AI, cybersecurity, and both at once.
+"""Professional areas of the user, studied apart: data and AI, and cybersecurity.
 
-The market of each area is different, so they are never added up in a chart or a ranking. The third
-area is the overlap: its ads also count in the area of their role.
+The market of each area is different, so they are never added up in a chart or a ranking. The jobs
+that join both (:data:`BOTH`) are part of cybersecurity, with a tag; those with a role of data also
+count in data and AI.
 """
 
 from collections.abc import Callable
@@ -25,7 +26,7 @@ class Area:
         definition: What it includes, in one or two sentences.
         market: Mask of the ads of the charts, from enriched ads.
         target: Mask of the ads of the rankings and the lists.
-        single_role: Every ad has the same role, so comparing roles makes no sense.
+        single_role: Nearly every ad has the same role, so comparing roles makes no sense.
         about_cyber: The skill "Ciberseguridad" is the area itself.
     """
 
@@ -57,7 +58,7 @@ def _is_data_target(ads: pd.DataFrame) -> pd.Series:
 
 
 def _is_cyber(ads: pd.DataFrame) -> pd.Series:
-    return ads["role"] == CYBER_ROLE
+    return (ads["role"] == CYBER_ROLE) | _is_both(ads)
 
 
 def _is_both(ads: pd.DataFrame) -> pd.Series:
@@ -79,21 +80,22 @@ CYBER = Area(
     "ciberseguridad",
     "Puestos de ciberseguridad en cualquier empresa, según el título: analista SOC, consultoría "
     "GRC, pentesting, security engineer, gestión de identidades… No entran la seguridad física, la "
-    "prevención de riesgos ni las ventas.",
+    "prevención de riesgos ni las ventas. Incluye los que la juntan con datos o IA, con la etiqueta "
+    "«ciber + datos»; los que tienen un rol de datos también cuentan en Datos e IA.",
     _is_cyber,
     _is_cyber,
     single_role=True,
     about_cyber=True,
 )
+# Not an area of its own (a choice of the user): a part of CYBER with its own list of ads
 BOTH = Area(
     "ambas",
     "Ciberseguridad + datos",
     "ciberseguridad y datos a la vez",
     "Puestos que juntan los dos mundos: el título habla de ciberseguridad y de ciencia de datos, IA "
-    "o ingeniería de datos, o habla de una y el extracto describe la otra como parte del trabajo. "
-    "Estas ofertas también cuentan en el área de su rol.",
+    "o ingeniería de datos, o habla de una y el extracto describe la otra como parte del trabajo.",
     _is_both,
     _is_both,
     about_cyber=True,
 )
-AREAS = (DATA, CYBER, BOTH)
+AREAS = (DATA, CYBER)

@@ -16,7 +16,16 @@ import pandas as pd
 import plotly.graph_objects as go
 
 from job_vacancies import ads as saved_ads
-from job_vacancies import analysis, areas, companies, employers, enrichment, favorites, remote
+from job_vacancies import (
+    analysis,
+    areas,
+    careers,
+    companies,
+    employers,
+    enrichment,
+    favorites,
+    remote,
+)
 from job_vacancies.config import DASHBOARDS_DIR, source_dir
 from job_vacancies.sources import jooble_companies
 from job_vacancies.text import normalize_text
@@ -258,7 +267,7 @@ def _summary_table(
         )
     return (
         "<div class='tablewrap summary'><table><thead><tr><th>Empresa</th><th>Sector</th>"
-        "<th>Vacantes</th><th>Últimos 30 días</th><th>Datos e IA</th><th>Ciberseguridad</th><th>Ambas a la vez</th><th>Senior o más</th>"
+        "<th>Vacantes</th><th>Últimos 30 días</th><th>Datos e IA</th><th>Ciberseguridad</th><th>Ciber + datos</th><th>Senior o más</th>"
         "<th>Remoto o híbrido</th><th>Salario mediano</th><th>Última</th><th>Seguida desde</th>"
         f"</tr></thead><tbody>{rows}</tbody></table></div>"
     )
@@ -320,7 +329,7 @@ def favorite_ads(
     madrid = found["area"] == remote.MADRID
     unique = [analysis.unique_vacancies(found[part]) for part in (madrid, ~madrid)]
     joined = pd.concat([part for part in unique if not part.empty], ignore_index=True)
-    return enrichment.confirm_architects(enrichment.enrich(joined))
+    return careers.add_path(enrichment.confirm_architects(enrichment.enrich(joined)))
 
 
 def _jobs_and_levels(
@@ -420,8 +429,7 @@ def build_page(
         f"<p class='source'>{base._fmt(total)} vacantes en la Comunidad de Madrid de cualquier "
         "puesto, sin contar las copias de la misma vacante en otros portales o con otro nombre de "
         "la empresa, ni las ofertas cuyo texto nombra a otra empresa. «Datos e IA» son las de data scientist, ML/AI engineer y data analyst; «Ciberseguridad», las "
-        "de ese rol, y «Ambas a la vez», el número de puestos que juntan los dos mundos (también "
-        "cuentan en su rol). "
+        "de ese rol y las que la juntan con datos, y «Ciber + datos», cuántas son estas últimas. "
         "«Senior o más» y «Remoto o híbrido» se calculan sobre las vacantes que dicen el nivel o "
         f"la modalidad. En gris, muestra baja (menos de {analysis.LOW_SAMPLE_ADS}). Pasa el ratón "
         "por una empresa para ver los nombres que agrupa.</p>"

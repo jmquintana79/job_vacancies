@@ -270,3 +270,25 @@ def test_cybersecurity_role(title: str, role: str) -> None:
 def test_jobs_that_join_cybersecurity_and_data(title: str, snippet: str, both: bool) -> None:
     ads = pd.DataFrame({"title": [title], "snippet": [snippet], "salary": [None]})
     assert e.enrich(ads)["cyber_data"].iloc[0] == both
+
+
+@pytest.mark.parametrize(
+    ("title", "snippet", "kind"),
+    [
+        ("AI Technical Lead", "Convertir LLMs, agentes y RAG en productos", e.AI_GENERATIVE),
+        ("AI Architect", "Agent-based architectures for the company", e.AI_GENERATIVE),
+        ("Senior Data Scientist", "Advanced risk and pricing models", e.AI_CLASSIC),
+        ("MLOps Engineer", "Docker y Kubernetes", e.AI_CLASSIC),
+        # Vertex AI is a platform for any kind of model
+        ("Data Scientist", "Machine learning en Vertex AI", e.AI_CLASSIC),
+        ("Senior AI Architect", "Designing MLOps and LLMOps strategies", e.AI_HYBRID),
+        ("Data Scientist", "Machine learning e IA generativa", e.AI_HYBRID),
+        ("Lead Data & IA Architect", "Conectar la técnica con el negocio", e.AI_UNCLEAR),
+        ("Data Scientist", "Buscamos talento", e.AI_UNCLEAR),
+        ("Data Analyst", "SQL y Power BI", ""),
+    ],
+)
+def test_kind_of_ai(title: str, snippet: str, kind: str) -> None:
+    ads = pd.DataFrame({"title": [title], "snippet": [snippet], "salary": [None]})
+    assert e.enrich(ads)["ai_kind"].iloc[0] == kind
+    assert kind in {"", *(name for name, _ in e.AI_KINDS)}

@@ -49,9 +49,19 @@ Se versiona en el repositorio.
 ### `ofertas_jooble.html`: tus ofertas de datos y ciberseguridad en la Comunidad de Madrid
 
 Se genera con `invoke collect.daily`, con todas las ofertas guardadas. Los botones de arriba cambian de
-área: datos e IA, ciberseguridad o las dos a la vez (ver
-[Áreas](#áreas-datos-e-ia-ciberseguridad-y-las-dos-a-la-vez)). Cada una tiene sus gráficas y sus tablas:
+área: datos e IA o ciberseguridad (ver [Áreas](#áreas-datos-e-ia-y-ciberseguridad)). Cada una tiene sus
+gráficas y sus tablas:
 
+- **Caminos profesionales** (solo en datos e IA): compara tres opciones de carrera, una por columna, con
+  sus ofertas, niveles, tipo de IA, salario, skills, sectores y empresas; dos gráficas (familias de skills y
+  salario de cada camino), y la lista de ofertas de cada una. Las
+  reglas están en [`careers.py`](src/job_vacancies/careers.py): **arquitecto de IA** (puestos de IA con
+  «arquitecto», «architect», «plataforma» o «platform» en el título), **líder de DS** (data scientist o
+  ML/AI engineer de nivel senior o más, con tipo de IA «ML clásico» o «híbrida»; los data scientist lead o
+  principal, también si no lo aclaran) y **líder de IA** (puestos de IA de
+  nivel lead o de coordinación, salvo los de solo ML clásico). Cada oferta va a un solo camino, las copias
+  cuentan una vez y no están las junior ni las de entrenar IA. Las cifras son de Madrid; las remotas solo
+  se cuentan y salen en las listas.
 - **Perfil**: ofertas por rol y modalidad.
 - **Skills: con gestión y sin gestión**: qué se pide en las ofertas con algo de gestión (mencionan una
   skill de «Gestión y estrategia» o son de nivel lead) y en el resto, con dos barras por fila. Hay una gráfica por
@@ -77,7 +87,7 @@ Se genera con `invoke collect.daily`, con todas las ofertas guardadas. Los boton
   de barras con las ofertas de cada uno (sin las de empresas sin clasificar).
 - **Ofertas por nivel**: todas las ofertas del área menos las junior, una tabla plegable por nivel
   (principal, lead, senior, medio y desconocido), con enlace, empresa, sector,
-  ubicación (Madrid o remoto de España), rol, skills y salario. Se ven las 10 más recientes de cada nivel y el resto con scroll.
+  ubicación (Madrid o remoto de España), rol, tipo de IA (generativa, ML clásico, híbrida o sin aclarar), camino profesional, skills y salario. Se ven las 10 más recientes de cada nivel y el resto con scroll.
   En datos e IA, la primera tabla es **Industria y medioambiente**: las de empresas de Energía y utilities,
   Industria y automoción, y Sostenibilidad y medioambiente, de cualquier nivel (también salen en el suyo).
 - **Filtros**: el ▾ de cada cabecera de esas tablas abre la lista de valores de la columna, con
@@ -91,7 +101,7 @@ Se genera con `invoke collect.daily`, con todas las ofertas guardadas. Los boton
   añadir una empresa, escríbela en ese CSV con el mismo nombre que en `companies.csv`.
 - **Leyenda** con la taxonomía usada para clasificar las ofertas.
 - **Ofertas de ciberseguridad relacionadas con datos**: al final de la página y siempre a la vista, sea
-  cual sea el área elegida, todas las del grupo conjunto en una sola tabla, sin las junior.
+  cual sea el área elegida, todas las que juntan las dos cosas en una sola tabla, sin las junior.
 
 Cada gráfico indica cuántas ofertas usa (`n = X de N`): hoy muchos cruces tienen poco dato
 (sobre todo los de salario) y ganarán fiabilidad con cada descarga.
@@ -150,6 +160,8 @@ ellos.
 | `seniority` | principal, lead, senior, medio, junior, sin dato | Título; si no lo dice, extracto (solo senior, medio y junior junto al nombre del puesto) |
 | `work_mode` | híbrido, remoto, presencial, sin dato | Título y extracto |
 | `skills` | Lista de skills de `reference/skills.csv`, por familia: lenguajes, ML / IA, IA generativa, ingeniería de datos, cloud, BI, MLOps, ciberseguridad, idiomas, dominio (el tema del trabajo, como ciberseguridad) y gestión y estrategia | Título y extracto |
+| `ai_kind` | Tipo de IA que pide: generativa, ML clásico (incluye MLOps), híbrida o sin aclarar (dice «IA» sin concretar); vacío si no va de IA | Skills de la oferta y algunas expresiones del título y el extracto |
+| `career` | Camino profesional: Arquitecto de IA, Líder de DS, Líder de IA o «Sin camino» | Rol, título, nivel y tipo de IA, juntando lo que dicen las copias de la oferta (`careers.py`) |
 | `experience_years`, `experience_band` | Años mínimos pedidos; 0-2, 3-5, 6+ años | Título y extracto |
 | `salary_annual`, `salary_band` | Bruto anual en € (punto medio del rango; el mensual ×12); <30k, 30-40k, 40-50k, 50-60k, 60-80k, >80k | Campo de salario |
 
@@ -157,7 +169,7 @@ ellos.
 el extracto es un trozo de la descripción. Las columnas se calculan al analizar, no al descargar,
 así que un cambio en los diccionarios se aplica a todas las ofertas ya guardadas.
 
-### Áreas: datos e IA, ciberseguridad y las dos a la vez
+### Áreas: datos e IA y ciberseguridad
 
 El dashboard de ofertas y el de favoritas estudian cada área por separado
 ([`areas.py`](src/job_vacancies/areas.py)), porque son mercados distintos y sumarlos los falsearía:
@@ -168,10 +180,11 @@ El dashboard de ofertas y el de favoritas estudian cada área por separado
   pentesting, security engineer, gestión de identidades...). No entran la seguridad física, la
   prevención de riesgos ni las ventas. La búsqueda trae también otros puestos, que se guardan pero no
   cuentan en ninguna gráfica.
-- **Ciberseguridad + datos**: los puestos que juntan los dos mundos (`cyber_data`), como «Data Scientist
-  - Cyber Risk» o «AI Security Engineer». También cuentan en el área de su rol.
+  Incluye los que la juntan con datos o IA (`cyber_data`), como «Data Scientist - Cyber Risk» o «AI
+  Security Engineer»: llevan la etiqueta «ciber + datos» en la columna Rol, por la que se puede
+  filtrar. Los que tienen un rol de datos también cuentan en datos e IA.
 
-En las gráficas de las dos últimas no se cuenta la skill «Ciberseguridad», que es el área misma.
+En las gráficas de ciberseguridad no se cuenta la skill «Ciberseguridad», que es el área misma.
 
 ### Añadir skills
 
@@ -425,6 +438,7 @@ invoke dev.test --slow      # incluye las descargas reales
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 0.12.0 | 2026-12-21 | Caminos profesionales (arquitecto de IA, líder de DS y líder de IA): sección que los compara y columna «Camino» en las tablas; columna «Tipo de IA»; ciberseguridad en un solo grupo, con la etiqueta «ciber + datos» |
 | 0.11.0 | 2026-12-21 | Skills de IA generativa y de gestión, con gráficas que comparan las ofertas con gestión y sin gestión; tabla «Industria y medioambiente»; sector «Sostenibilidad y medioambiente», y más puestos de IA (especialistas, coordinadores, consultores y arquitectos) |
 | 0.10.3 | 2026-12-21 | Etiqueta «Entrenar IA» y casilla para ocultar esas ofertas en las tablas (`reference/ai_training.csv`) |
 | 0.10.2 | 2026-12-21 | Sector para 442 empresas que no lo tenían y unión de 28 nombres repetidos |

@@ -116,6 +116,7 @@ def test_jooble_dashboard_with_sectors(tmp_path: Path) -> None:
     assert "Sector vs salario" in page
     assert "Ofertas por sector de la empresa" in page
     heads = re.findall(r"<table class='ads'><thead><tr>(.+?)</tr>", page)
+    assert heads and all("<th>Tipo de IA</th><th>Camino</th>" in h for h in heads)
     assert heads and all("<th>Sector</th>" in h and "Modalidad" not in h for h in heads)
 
 
@@ -123,7 +124,8 @@ def test_jooble_dashboard_lists_every_level(tmp_path: Path) -> None:
     ads = _jooble()
     ads.loc[0, "title"] = "Data Scientist"  # no level anywhere
     page = dashboards.build_jooble_dashboard(ads, tmp_path / "j.html").read_text("utf-8")
-    levels = re.findall(r"<summary>(.+?) <span>(\d+) ofertas", page)
+    lists = page.split("<h2 id='datos-ofertas'>")[1]
+    levels = re.findall(r"<summary>(.+?) <span>(\d+) ofertas", lists)
     assert levels == [("Lead / Head / Manager", "4"), ("Senior", "3"), ("Desconocido", "1")]
 
 
@@ -181,18 +183,34 @@ def _with_cyber() -> pd.DataFrame:
 def test_areas_are_studied_apart(tmp_path: Path) -> None:
     page = dashboards.build_jooble_dashboard(_with_cyber(), tmp_path / "j.html").read_text("utf-8")
     parts = dict(re.findall(r"<section class='area' id='(\w+)'>(.*?)</section>", page, re.S))
-    assert list(parts) == ["datos", "ciber", "ambas"]
+    assert list(parts) == ["datos", "ciber"]
     listed = {
         key: set(re.findall(r"rel='noopener'>(.+?)</a>", part)) for key, part in parts.items()
     }
-    assert listed["ciber"] == {"Senior SOC Analyst", "Pentester"}
-    assert listed["ambas"] == {"Data Scientist - Cyber Risk"}
+    assert listed["ciber"] == {"Senior SOC Analyst", "Pentester", "Data Scientist - Cyber Risk"}
+    # The job that joins both can be told apart, also with the filter
+    assert parts["ciber"].count("<td data-v='data scientist|ciber + datos'>") == 1
     assert "Data Scientist - Cyber Risk" in listed["datos"]
     assert "Data Analyst" in listed["datos"]  # found by the other search
     assert "Pentester" not in parts["datos"]
     # The noise of the search of cybersecurity counts nowhere: 7 of data, 1 of both, 1 analyst
     assert "9 ofertas de datos guardadas de Madrid" in parts["datos"]
     assert "Rol vs salario" in parts["datos"] and "Nivel vs salario" in parts["ciber"]
+
+
+def test_career_paths_open_the_area_of_data(tmp_path: Path) -> None:
+    ads = _jooble()
+    ads.loc[[0, 1], "title"] = ["AI Architect", "Head of AI"]
+    page = dashboards.build_jooble_dashboard(ads, tmp_path / "j.html").read_text("utf-8")
+    data, cyber = page.split("<section class='area' id='ciber'>")
+    section = data.split("<h2 id='caminos'>")[1].split("<h2 id=")[0]
+    assert "<h2 id='caminos'>" not in cyber
+    assert "Arquitecto de IA <span>1 ofertas" in section
+    assert "Líder de IA <span>1 ofertas" in section
+    # Senior Data Scientist, published several times; the Lead one only asks for generative AI
+    assert "Camino vs familias de skills" in section and "Camino vs salario" in section
+    assert "Líder de DS <span>1 ofertas" in section
+    assert "<b>65.000 €</b> <small>n=1; muestra baja</small>" in section
 
 
 def test_ads_of_both_areas_close_the_page(tmp_path: Path) -> None:
@@ -222,7 +240,7 @@ def test_ai_training_ads_are_tagged_and_can_be_hidden(tmp_path: Path) -> None:
 
 def test_area_without_ads(tmp_path: Path) -> None:
     page = dashboards.build_jooble_dashboard(_jooble(), tmp_path / "j.html").read_text("utf-8")
-    assert page.count("Todavía no hay ofertas de Madrid de esta área") == 2
+    assert page.count("Todavía no hay ofertas de Madrid de esta área") == 1
 
 
 def test_industry_table_goes_first(tmp_path: Path) -> None:

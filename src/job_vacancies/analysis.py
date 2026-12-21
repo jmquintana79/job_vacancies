@@ -610,8 +610,8 @@ def company_summary(ads: pd.DataFrame, names: list[str], today: date) -> pd.Data
 
     Returns:
         One row per company: ``ads``, ``last_30`` (published in the last 30 days), ``data``
-        (data science, AI and analysis), ``cyber`` (cybersecurity), ``both`` (jobs that join the
-        two, also counted in their role), ``with_level`` and ``senior`` (senior or above),
+        (data science, AI and analysis), ``cyber`` (cybersecurity), ``both`` (those of
+        cybersecurity that join it with data), ``with_level`` and ``senior`` (senior or above),
         ``with_mode`` and ``remote`` (remote or hybrid), ``salaries`` and ``salary`` (median of
         the midpoints) and ``last`` (latest publication).
     """
@@ -623,7 +623,7 @@ def company_summary(ads: pd.DataFrame, names: list[str], today: date) -> pd.Data
             "ads": True,
             "last_30": ads["updated"] >= since,
             "data": ads["role"].isin(DATA_SCIENCE_ROLES),
-            "cyber": ads["role"] == CYBER_ROLE,
+            "cyber": (ads["role"] == CYBER_ROLE) | ads["cyber_data"].astype(bool),
             "both": ads["cyber_data"],
             "with_level": level != NOT_STATED,
             "senior": level.isin(["senior", "lead", "principal"]),

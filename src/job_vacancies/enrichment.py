@@ -243,6 +243,60 @@ def joins_cyber_and_data(title: str, snippet: str, role: str) -> bool:
     return role in _DATA_JOBS and bool(_CYBER_IN_SNIPPET.search(snippet))
 
 
+# %% KIND OF AI
+
+AI_GENERATIVE = "generativa"
+AI_CLASSIC = "ML clásico"
+AI_HYBRID = "híbrida"
+AI_UNCLEAR = "sin aclarar"
+
+# Besides the skills of each family of the dictionary
+_GENERATIVE_WORK = re.compile(r"\bagent-based (architecture|system|solution)s?")
+_CLASSIC_WORK = re.compile(
+    r"\bpredictiv|\bpredictive|\bforecast|series temporales|time series|\bbayesian|scoring"
+    r"|(recommendation|recommender) (system|engine|model)|(sistemas?|motor(es)?) de recomendacion"
+    r"|(pricing|risk|propensity|churn|statistical|econometric|optimi[sz]ation) model"
+    r"|modelos (de (riesgo|pricing|propension|optimizacion|scoring)|estadisticos|econometricos)"
+    r"|\bxgboost\b|causal inference|inferencia causal|anomaly detection|deteccion de anomalias"
+)
+
+# For the legend of the dashboards; the order is that of the values
+AI_KINDS: tuple[tuple[str, str], ...] = (
+    (AI_GENERATIVE, "alguna skill de la familia «IA generativa» (LLM, agentes, RAG…)"),
+    (
+        AI_CLASSIC,
+        "machine learning, deep learning, estadística, NLP, visión por computador, MLOps, modelos "
+        "predictivos, de riesgo o de precios, series temporales…, sin nombrar la generativa",
+    ),
+    (AI_HYBRID, "las dos cosas"),
+    (
+        AI_UNCLEAR,
+        "dice «IA» o el rol es data scientist o ML/AI engineer, pero el texto no concreta cuál",
+    ),
+    ("(vacío)", "ni menciona la IA ni es uno de esos roles"),
+)
+
+
+def kind_of_ai(text: str, role: str, names: list[str], families: dict[str, str]) -> str:
+    """Kind of AI that an ad asks for: many say "AI" and mean only the generative one.
+
+    Args:
+        text: Normalized title and snippet.
+        role: Role of the ad.
+        names: Its skills.
+        families: Family of each skill.
+
+    Returns:
+        One of the ``AI_`` values, or ``""`` if the ad is not about AI.
+    """
+    found = {families.get(name) for name in names if name != "IA"}
+    generative = skill_dictionary.GEN_AI in found or bool(_GENERATIVE_WORK.search(text))
+    classic = "ML / IA" in found or "mlops" in names or bool(_CLASSIC_WORK.search(text))
+    if generative or classic:
+        return AI_HYBRID if generative and classic else AI_GENERATIVE if generative else AI_CLASSIC
+    return AI_UNCLEAR if "IA" in names or role in ("data scientist", "ML/AI engineer") else ""
+
+
 # The most senior match wins: "Senior / Lead" is lead
 SENIORITIES: tuple[Term, ...] = (
     Term("principal", r"\b(principal|staff|distinguished)\b", "principal, staff"),
@@ -493,6 +547,7 @@ def enrich(ads: pd.DataFrame) -> pd.DataFrame:
 
     Returns:
         A copy with ``role``, ``seniority``, ``work_mode``, ``skills`` (list),
+        ``ai_kind`` (:func:`kind_of_ai`),
         ``experience_years``, ``experience_band``, ``salary_min``, ``salary_max``,
         ``salary_annual`` (middle of the range), ``salary_band``, ``is_data_scientist`` and
         ``cyber_data`` (:func:`joins_cyber_and_data`).
@@ -517,6 +572,11 @@ def enrich(ads: pd.DataFrame) -> pd.DataFrame:
     out["work_mode"] = texts.map(lambda t: first_match(WORK_MODES, t))
     skills = skill_dictionary.load()
     out["skills"] = texts.map(lambda t: skill_dictionary.find(t, skills))
+    families = {skill.name: skill.family for skill in skills}
+    out["ai_kind"] = [
+        kind_of_ai(text, role, names, families)
+        for text, role, names in zip(texts, out["role"], out["skills"], strict=True)
+    ]
     out["experience_years"] = texts.map(experience_years)
     out["experience_band"] = out["experience_years"].map(lambda v: band(v, EXPERIENCE_BANDS))
     salaries = out["salary"].map(parse_salary) if "salary" in out else pd.Series(dtype=object)

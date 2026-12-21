@@ -197,4 +197,6 @@ def test_page_separates_the_areas(tmp_path: Path) -> None:
     assert summary[["ads", "data", "cyber", "both"]].tolist() == [4, 1, 2, 1]
     text = page.build_page(ads, names, tmp_path / "f.html", today=TODAY).read_text("utf-8")
     assert "Ciberseguridad <span>2 ofertas" in text
-    assert "Ciberseguridad + datos <span>1 ofertas" in text
+    assert "Ciberseguridad + datos <span>" not in text  # part of cybersecurity, with a tag
+    assert text.count("<span class='tag'>ciber + datos</span>") == 1
+    assert "<th>Camino</th>" in text and "<td>Sin camino</td>" in text

@@ -18,6 +18,7 @@ from job_vacancies import (
     ai_training,
     analysis,
     areas,
+    careers,
     companies,
     currency,
     enrichment,
@@ -936,6 +937,7 @@ def _day(value: object) -> str:
 
 # Mark of the ads of training AI, for the script that hides them
 AI_ROW = " class='ai'"
+BOTH_TAG = "ciber + datos"
 
 
 def _company_cell(row: pd.Series) -> str:
@@ -964,6 +966,14 @@ def _hide_ai_box(ads: pd.DataFrame) -> str:
     )
 
 
+def _role_cell(row: pd.Series) -> str:
+    """Role of an ad, with a tag, also in the filter, if it joins cybersecurity and data."""
+    role = html.escape(str(row["role"]))
+    if not row.get("cyber_data", False):
+        return f"<td>{role}</td>"
+    return f"<td data-v='{role}|{BOTH_TAG}'>{role} <span class='tag'>{BOTH_TAG}</span></td>"
+
+
 def _ads_table(ads: pd.DataFrame, with_level: bool = False) -> str:
     """Table of ads with links, in the order given.
 
@@ -980,7 +990,9 @@ def _ads_table(ads: pd.DataFrame, with_level: bool = False) -> str:
         f"<td>{'' if pd.isna(r['company']) else html.escape(str(r['sector']))}</td>"
         f"<td title='{'' if pd.isna(r['location']) else html.escape(str(r['location']))}'>"
         f"{html.escape(str(r['area']))}</td>"
-        f"<td>{html.escape(str(r['role']))}</td>"
+        f"{_role_cell(r)}"
+        f"<td>{html.escape(str(r['ai_kind']))}</td>"
+        f"<td>{html.escape(str(r['career']))}</td>"
         + (f"<td>{SENIORITY_NAMES[r['seniority']].split(' / ')[0]}</td>" if with_level else "")
         + f"<td data-v='{html.escape('|'.join(r['skills']))}'>"
         f"{html.escape(', '.join(r['skills']))}</td>"
@@ -990,7 +1002,7 @@ def _ads_table(ads: pd.DataFrame, with_level: bool = False) -> str:
     )
     return (
         "<table class='ads'><thead><tr><th>Fecha</th><th>Puesto</th><th>Empresa</th>"
-        "<th>Sector</th><th>Ubicación</th><th>Rol</th>"
+        "<th>Sector</th><th>Ubicación</th><th>Rol</th><th>Tipo de IA</th><th>Camino</th>"
         + ("<th>Nivel</th>" if with_level else "")
         + "<th>Skills</th><th>Salario</th></tr></thead><tbody>"
         + rows
@@ -1007,12 +1019,13 @@ def prepare_ads(ads: pd.DataFrame, company_table: pd.DataFrame | None = None) ->
             names and add their sector; without it every sector is unclassified.
 
     Returns:
-        The enriched ads, with ``sector``, ``area`` and ``ai_training``.
+        The enriched ads, with ``sector``, ``area``, ``ai_training`` and
+        ``career``.
     """
     if company_table is None:
         company_table = pd.DataFrame(columns=companies.COLUMNS)
     classified = companies.add_sector(enrichment.enrich(ads), company_table)
-    return ai_training.add_flag(remote.add_area(classified))
+    return careers.add_path(ai_training.add_flag(remote.add_area(classified)))
 
 
 # Sectors of the table of industry and environment, a choice of the user
@@ -1355,6 +1368,13 @@ def taxonomy_legend() -> str:
         + table("Nivel (seniority)", rows(enrichment.SENIORITIES))
         + table("Modalidad", rows(enrichment.WORK_MODES))
         + table("Skills", skill_rows, with_family=True)
+        + table(
+            "Tipo de IA",
+            "".join(
+                f"<tr><td><b>{html.escape(name)}</b></td><td>{html.escape(meaning)}</td></tr>"
+                for name, meaning in enrichment.AI_KINDS
+            ),
+        )
         + "<p>Las skills están en <code>reference/skills.csv</code>: añade las tuyas con "
         "<code>invoke skills.add</code>. Un asterisco vale por cualquier terminación.</p>"
         + "<h3>Salario y experiencia</h3><ul>"
@@ -1411,11 +1431,13 @@ th { color: #666666; font-weight: 600; position: sticky; top: 0; background: #ff
 .level summary span { color: #666666; font-weight: 400; font-size: 13px; margin-left: 6px; }
 /* Fixed widths so that the columns line up across the tables of each level */
 .ads { table-layout: fixed; }
-.ads th:nth-child(1) { width: 78px; } .ads th:nth-child(2) { width: 27%; }
-.ads th:nth-child(5) { width: 88px; } .ads th:nth-child(6) { width: 92px; }
+.ads th, .ads td { padding-left: 5px; padding-right: 5px; }
+.ads th:nth-child(1) { width: 74px; } .ads th:nth-child(4) { width: 100px; } .ads th:nth-child(2) { width: 22%; }
+.ads th:nth-child(5) { width: 84px; } .ads th:nth-child(6) { width: 90px; }
+.ads th:nth-child(7) { width: 84px; } .ads th:nth-child(8) { width: 74px; }
 /* The table that mixes levels has one more column */
-.favs .ads th:nth-child(2) { width: 24%; }
-.favs .ads th:nth-child(7) { width: 96px; }
+.favs .ads th:nth-child(2) { width: 16%; }
+.favs .ads th:nth-child(9) { width: 80px; }
 .ads td { overflow-wrap: anywhere; }
 .tag { display: inline-block; background: #eeeeee; color: #444444; border-radius: 4px;
        padding: 0 5px; font-size: 11px; white-space: nowrap; }
@@ -1429,13 +1451,21 @@ th { color: #666666; font-weight: 600; position: sticky; top: 0; background: #ff
 .areas button span { color: #666666; font-weight: 400; margin-left: 4px; }
 .areas button[aria-pressed=true] { background: #1b64be; border-color: #1b64be; color: #fff; }
 .areas button[aria-pressed=true] span { color: #fff; }
+/* Not a .tablewrap: a comparison has nothing to filter */
+.pathwrap { overflow-x: auto; border: 1px solid rgba(11,11,11,0.10); border-radius: 8px; }
+.paths { table-layout: fixed; min-width: 640px; }
+.paths td, .paths th { vertical-align: top; line-height: 1.5; }
+.paths th:first-child { width: 130px; }
+.paths thead th { color: #191919; font-size: 15px; position: static; }
+.paths tbody th { position: static; }
+.paths small { color: #666666; }
 .area h2 { scroll-margin-top: 60px; }
 .area-name { font-size: 23px; border-top: 0; margin-top: 16px; }
 @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
 """
 
 
-# One area in view at a time. The charts are drawn with the three visible, so they get the right size
+# One area in view at a time. The charts are drawn with all of them visible, so they get the right size
 AREAS_SCRIPT = """<script>
 (function () {
   var bar = document.querySelector('.areas');
@@ -1653,6 +1683,7 @@ def _area(page: _Page, every_ad: pd.DataFrame, area: areas.Area) -> None:
     blocks, findings, tables, sector_fig = jooble_section(every_ad, area)
     anchors = [f"{area.key}-{i}" for i in range(len(blocks))]
     links = [
+        *([("caminos", "Caminos profesionales")] if area is areas.DATA else []),
         *zip(anchors, (title for title, _ in blocks), strict=True),
         (f"{area.key}-sectores", "Sectores"),
         (f"{area.key}-empresas", "Empresas"),
@@ -1660,6 +1691,8 @@ def _area(page: _Page, every_ad: pd.DataFrame, area: areas.Area) -> None:
     ]
     page.add("<nav>" + "".join(f"<a href='#{a}'>{text}</a>" for a, text in links) + "</nav>")
     page.findings(findings)
+    if area is areas.DATA:
+        _careers(page, every_ad[area.target(every_ad)])
     for anchor, (title, figs) in zip(anchors, blocks, strict=True):
         page.add(f"<h2 id='{anchor}'>{title}</h2>")
         if title == SKILLS_BLOCK:
@@ -1676,6 +1709,163 @@ def _area(page: _Page, every_ad: pd.DataFrame, area: areas.Area) -> None:
         + tables["ofertas"]
         + "</section>"
     )
+
+
+# Values in a cell of the comparison of the paths
+TOP_IN_PATH = 5
+TOP_PATH_SKILLS = 8
+
+
+def _career_cells(vacancies: pd.DataFrame) -> list[tuple[str, str]]:
+    """Figures of a career path, as (row, HTML of the cell).
+
+    Args:
+        vacancies: Those of the path (``careers.vacancies``), of Madrid and remote.
+    """
+    madrid = vacancies[vacancies["area"] == remote.MADRID]
+
+    def counts(values: pd.Series, top: int = TOP_IN_PATH) -> str:
+        """Each value with its number, or only the value if every one is a 1."""
+        found = values.value_counts()
+        text = ", ".join(
+            f"{html.escape(str(name))} ({count})" if count > 1 else html.escape(str(name))
+            for name, count in found.head(top).items()
+        )
+        rest = len(found) - top
+        return (text or "—") + (f" <small>y {rest} más</small>" if rest > 0 else "")
+
+    low = " <small>muy pocas</small>" if len(madrid) < analysis.LOW_SAMPLE_ADS else ""
+    levels = madrid["seniority"].value_counts()
+    paid = madrid["salary_annual"].dropna()
+    salary = "Ninguna lo publica"
+    if len(paid):
+        salary = f"<b>{_fmt(paid.median())} €</b> <small>n={len(paid)}"
+        if len(paid) > 1:
+            salary += f"; de {_fmt(paid.min())} a {_fmt(paid.max())} €"
+        salary += "; muestra baja</small>" if len(paid) < analysis.LOW_SAMPLE_ADS else "</small>"
+    # "IA" says nothing here: nearly every ad has it
+    asked = madrid["skills"].explode().dropna()
+    return [
+        (
+            "Ofertas",
+            f"<b>{len(madrid)}</b> de Madrid{low}<br>{len(vacancies) - len(madrid)} remotas del "
+            "resto de España",
+        ),
+        (
+            "Nivel",
+            "<br>".join(
+                f"{SENIORITY_NAMES[level].split(' / ')[0]}: {levels[level]}"
+                for level in SENIORITY_ORDER
+                if level in levels
+            )
+            or "—",
+        ),
+        ("Tipo de IA", counts(madrid["ai_kind"])),
+        ("Salario mediano", salary),
+        ("Skills más pedidas", counts(asked[asked != GENERIC_AI], TOP_PATH_SKILLS)),
+        (
+            "Sectores",
+            counts(madrid.loc[madrid["sector"] != companies.NOT_CLASSIFIED, "sector"]),
+        ),
+        ("Empresas", counts(madrid["company"].dropna())),
+    ]
+
+
+def _career_charts(vacancies: pd.DataFrame) -> list[go.Figure]:
+    """Families of skills and salary of each career path.
+
+    Args:
+        vacancies: Those of Madrid with a path (``careers.vacancies``).
+    """
+    family = {skill.name: skill.family for skill in skills.load()}
+    total = len(vacancies)
+    named = vacancies.assign(
+        path=vacancies["path"].map({path.key: path.name for path in careers.PATHS}),
+        # Without "IA": nearly every ad has it, and alone it says nothing about what they ask
+        skills=vacancies["skills"].map(
+            lambda names: sorted({family.get(n, "Otras") for n in names if n != GENERIC_AI})
+        ),
+    )
+    order = [path.name for path in careers.PATHS]
+    figs = []
+    share, per_group, used = analysis.skills_by_group(named, "path", order, min_ads=1)
+    if used:
+        figs.append(
+            _share_heatmap(
+                share,
+                per_group,
+                _counter(
+                    "Camino vs familias de skills: % de ofertas de cada camino que piden alguna",
+                    used,
+                    total,
+                    "con alguna skill además de «IA»",
+                ),
+            )
+        )
+    salary, used = _salary_boxes(named, "path", order)
+    if used:
+        salary.update_layout(
+            title_text=_counter(
+                "Camino vs salario: mínimo, punto medio y máximo de cada oferta",
+                used,
+                total,
+                f"con salario; con menos de {analysis.MIN_SALARY_ADS}, solo los puntos",
+            )
+        )
+        figs.append(salary)
+    return figs
+
+
+def _careers(page: _Page, target: pd.DataFrame) -> None:
+    """Add the section that compares the career paths, with the list of ads of each one.
+
+    Args:
+        page: Page to add it to.
+        target: Target ads of data and AI, of Madrid and remote (:func:`prepare_ads`).
+    """
+    found = careers.vacancies(target)
+    groups = [found[found["path"] == path.key] for path in careers.PATHS]
+    columns = [dict(_career_cells(group)) for group in groups]
+    rows = "".join(
+        f"<tr><th>{name}</th>" + "".join(f"<td>{cells[name]}</td>" for cells in columns) + "</tr>"
+        for name in columns[0]
+    )
+    unclear = found[
+        (found["path"] == "")
+        & (found["role"] == "data scientist")
+        & (found["ai_kind"] == enrichment.AI_UNCLEAR)
+        & (found["seniority"] == "senior")
+    ]
+    lists = "".join(
+        f"<details class='level favs'><summary>{path.name} <span>{_fmt(len(group))} ofertas, de "
+        "Madrid y remotas</span></summary>"
+        f"<div class='tablewrap fit10'>{_ads_table(group, with_level=True)}</div></details>"
+        for path, group in zip(careers.PATHS, groups, strict=True)
+        if not group.empty
+    )
+    definitions = "".join(
+        f"<li><b>{path.name}</b>: {html.escape(path.definition)}.</li>" for path in careers.PATHS
+    )
+    page.add(
+        "<h2 id='caminos'>Caminos profesionales</h2>"
+        "<p class='source'>Tres opciones para el siguiente paso, comparadas con las ofertas "
+        "guardadas. Las cifras son de Madrid; las remotas solo se cuentan y salen en las listas. "
+        "Cada oferta va a un solo camino, el primero que cumpla (arquitecto, líder de IA, líder de "
+        "DS). No están las junior ni las de entrenar IA, y las copias de una oferta cuentan una vez, "
+        "por eso los totales no coinciden con los de las otras tablas.</p>"
+        f"<ul class='source'>{definitions}</ul>"
+        "<div class='pathwrap'><table class='paths'><thead><tr><th></th>"
+        + "".join(f"<th>{path.name}</th>" for path in careers.PATHS)
+        + f"</tr></thead><tbody>{rows}</tbody></table></div>"
+        f"<p class='source'>Se clasifica por el título y un extracto corto, así que alguna estará "
+        f"mal colocada. Quedan fuera {len(unclear)} ofertas de data scientist senior, de Madrid y "
+        "remotas, que no aclaran el tipo de IA. "
+        "El salario es la mediana del punto medio de cada oferta. En las gráficas, que Líder de DS "
+        "pida ML es en parte por cómo se define. El camino de cada oferta está también en la columna "
+        "«Camino» de todas las listas.</p>"
+    )
+    page.charts(_career_charts(found[(found["path"] != "") & (found["area"] == remote.MADRID)]))
+    page.add("<p class='source'>Pulsa en un camino para ver sus ofertas.</p>" + lists)
 
 
 def _both_list(every_ad: pd.DataFrame) -> str:
