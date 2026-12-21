@@ -6,7 +6,7 @@ company,key,aliases,sector,source,wikidata_id,industries,updated
 360learning,360learning,360learning,Otros,wikidata,Q17173066,,2026-12-17
 "930G DWS International GmbH, Madrid Branch","930g dws international gmbh, madrid branch","930G DWS International GmbH, Madrid Branch",sin clasificar,,,,2026-12-14
 ABB,abb,ABB,Energía y utilities,wikidata,Q52825,robotics | electrical engineering,2026-12-15
-About Your Talent,about your talent,About Your Talent,sin clasificar,,,,2026-12-14
+About Your Talent,about your talent,About Your Talent,Recruiter / ETT,user keyword,,,2026-12-21
 Accenture España,accenture,Accenture España,Consultoría y servicios IT,wikidata,Q338825,management consulting industry | information technology | professional services industry,2026-12-19
 Accenture S.L. Company,accenture s.l. company,Accenture S.L. Company,sin clasificar,,,,2026-12-14
 Accounting & Finance· Full-time,accounting & finance· full-time,Accounting & Finance· Full-time,Banca y finanzas,keywords,,,2026-12-16
@@ -105,8 +105,7 @@ Banco Santander SA,banco santander,Banco Santander SA,Banca y finanzas,wikidata,
 Baoss,baoss,Baoss,sin clasificar,,,,2026-12-14
 BASF,basf,BASF,Industria y automoción,wikidata,Q9401,chemical industry | plant protection | extraction of petroleum,2026-12-14
 BayWa r.e. AG,baywa r.e,BayWa r.e. AG,sin clasificar,,,,2026-12-15
-BBVA,bbva,BBVA,Banca y finanzas,wikidata,Q806189,financial services | financial sector,2026-12-14
-BCO.BILBAO VIZCAYA ARGENTARIA,bco.bilbao vizcaya argentaria,BCO.BILBAO VIZCAYA ARGENTARIA,sin clasificar,,,,2026-12-14
+BBVA,bbva,BBVA | BCO.BILBAO VIZCAYA ARGENTARIA,Banca y finanzas,wikidata,Q806189,financial services | financial sector,2026-12-21
 Be Product,be product,Be Product,sin clasificar,,,,2026-12-15
 BeBoomerang,beboomerang,BeBoomerang,sin clasificar,,,,2026-12-18
 Beckman Coulter - Diagnostics,beckman coulter - diagnostics,Beckman Coulter - Diagnostics,Salud y farma,keywords,,,2026-12-15
@@ -554,7 +553,7 @@ Roboflow,roboflow,Roboflow,Tecnología y software,wikidata,Q133043238,software i
 Roche,roche,Roche | Roche España,Salud y farma,wikidata,Q212646,pharmaceutical industry | chemical industry,2026-12-14
 "Roche Farma, S.A.",roche farma,"1609 Roche Farma, S.A. | Roche Farma, S.A.",Salud y farma,keywords,,,2026-12-14
 RTI,rti,RTI,Medios y entretenimiento,wikidata,Q3928114,media industry,2026-12-21
-Ruby Labs Ltd,ruby labs,Ruby Labs Ltd,sin clasificar,,,,2026-12-15
+Ruby Labs Ltd,ruby labs,Ruby Labs Ltd,Tecnología y software,user keyword,,,2026-12-21
 RWS,rws,RWS,Medios y entretenimiento,wikidata,Q498812,video game industry,2026-12-15
 Ryanair,ryanair,Ryanair,sin clasificar,,,,2026-12-14
 "SAI Santander Alternative Investments, SGIIC, SAU","sai santander alternative investments, sgiic","SAI Santander Alternative Investments, SGIIC, SAU",Banca y finanzas,keywords,,,2026-12-18
