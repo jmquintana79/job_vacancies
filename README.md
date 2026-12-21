@@ -78,6 +78,8 @@ Se genera con `invoke collect.daily`, con todas las ofertas guardadas. Los boton
   las gráficas) y se pierden al recargar la página. Una oferta con varias skills aparece si tiene
   alguna de las marcadas; el salario se filtra por banda.
 - **Leyenda** con la taxonomía usada para clasificar las ofertas.
+- **Ofertas de ciberseguridad relacionadas con datos**: al final de la página y siempre a la vista, sea
+  cual sea el área elegida, todas las del grupo conjunto en una sola tabla, sin las junior.
 
 Cada gráfico indica cuántas ofertas usa (`n = X de N`): hoy muchos cruces tienen poco dato
 (sobre todo los de salario) y ganarán fiabilidad con cada descarga.
@@ -411,6 +413,7 @@ invoke dev.test --slow      # incluye las descargas reales
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 0.10.1 | 2026-12-21 | Tabla con las ofertas de ciberseguridad relacionadas con datos al final del dashboard de ofertas |
 | 0.10.0 | 2026-12-21 | Área de ciberseguridad (rol, búsqueda en Jooble y skills propias) y grupo de puestos que la juntan con datos e IA, separados de datos e IA en los dashboards |
 | 0.9.5 | 2026-12-21 | Sector nuevo «Ciberseguridad», separado de «Seguridad», que queda solo para la física |
 | 0.9.4 | 2026-12-21 | Sector nuevo «Seguridad» (alarmas, vigilancia y transporte de fondos), que antes caía en «Otros» o en «Seguros»; el resto de empresas de «Otros» pasa a un sector concreto cuando lo tiene |

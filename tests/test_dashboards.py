@@ -195,6 +195,17 @@ def test_areas_are_studied_apart(tmp_path: Path) -> None:
     assert "Rol vs salario" in parts["datos"] and "Nivel vs salario" in parts["ciber"]
 
 
+def test_ads_of_both_areas_close_the_page(tmp_path: Path) -> None:
+    ads = _with_cyber()
+    ads.loc[0, "title"] = "Junior AI Security Engineer"
+    page = dashboards.build_jooble_dashboard(ads, tmp_path / "j.html").read_text("utf-8")
+    last = page.split("<h2 id=")[-1]
+    assert last.startswith("'ciber-y-datos'")
+    assert "</section>" not in last  # out of the areas: always in view
+    assert re.findall(r"rel='noopener'>(.+?)</a>", last) == ["Data Scientist - Cyber Risk"]
+    assert "<th>Nivel</th>" in last
+
+
 def test_area_without_ads(tmp_path: Path) -> None:
     page = dashboards.build_jooble_dashboard(_jooble(), tmp_path / "j.html").read_text("utf-8")
     assert page.count("Todavía no hay ofertas de Madrid de esta área") == 2

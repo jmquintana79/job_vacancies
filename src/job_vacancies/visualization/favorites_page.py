@@ -268,9 +268,6 @@ CSS = """
 .summary { max-height: 720px; }
 .summary small { color: #666666; white-space: nowrap; }
 .summary td.low, .summary td.low b { color: #8a8a8a; font-weight: 400; }
-/* One more column than the tables by level */
-.favs .ads th:nth-child(2) { width: 24%; }
-.favs .ads th:nth-child(7) { width: 96px; }
 """
 
 

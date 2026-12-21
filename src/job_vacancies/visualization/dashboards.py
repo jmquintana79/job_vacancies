@@ -1207,6 +1207,9 @@ th { color: #666666; font-weight: 600; position: sticky; top: 0; background: #ff
 .ads { table-layout: fixed; }
 .ads th:nth-child(1) { width: 78px; } .ads th:nth-child(2) { width: 27%; }
 .ads th:nth-child(5) { width: 88px; } .ads th:nth-child(6) { width: 92px; }
+/* The table that mixes levels has one more column */
+.favs .ads th:nth-child(2) { width: 24%; }
+.favs .ads th:nth-child(7) { width: 96px; }
 .ads td { overflow-wrap: anywhere; }
 .areas { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px;
          background: #f9f9f9; padding: 10px 0; }
@@ -1463,6 +1466,29 @@ def _area(page: _Page, every_ad: pd.DataFrame, area: areas.Area) -> None:
     )
 
 
+def _both_list(every_ad: pd.DataFrame) -> str:
+    """Section with every ad of cybersecurity and data in one table.
+
+    It closes the page, out of the areas, so that it is in view whichever area is chosen.
+    """
+    ads = every_ad[areas.BOTH.target(every_ad) & (every_ad["seniority"] != "junior")]
+    ads = ads.sort_values("updated", ascending=False)
+    head = "<h2 id='ciber-y-datos'>Ofertas de ciberseguridad relacionadas con datos</h2>"
+    if ads.empty:
+        return head + "<p class='source'>Todavía no hay ofertas que junten las dos áreas.</p>"
+    madrid = int((ads["area"] == remote.MADRID).sum())
+    return (
+        head
+        + f"<p class='source'>{areas.BOTH.definition} Aquí están todas juntas, sin las junior, "
+        "de la más reciente a la más antigua. Se ven las 10 primeras; desliza para ver el resto y "
+        "pulsa en ▾ para filtrar.</p>"
+        "<details class='level favs' open><summary>Ciberseguridad + datos "
+        f"<span>{_fmt(len(ads))} ofertas: {_fmt(madrid)} de Madrid y {_fmt(len(ads) - madrid)} "
+        "remotas del resto de España</span></summary>"
+        f"<div class='tablewrap fit10'>{_ads_table(ads, with_level=True)}</div></details>"
+    )
+
+
 def build_jooble_dashboard(
     ads: pd.DataFrame,
     path: Path,
@@ -1488,7 +1514,7 @@ def build_jooble_dashboard(
         f"Generado el {today:%d-%m-%Y} con <code>invoke collect.daily</code>, con las ofertas "
         "guardadas de Jooble. El contexto del mercado está en "
         f"<a href='{HISTORY_NAME}.html'>el dashboard histórico</a>.",
-        [("leyenda", "Cómo se clasifica")],
+        [("leyenda", "Cómo se clasifica"), ("ciber-y-datos", "Ofertas de ciberseguridad y datos")],
     )
     if ads.empty:
         page.add(
@@ -1520,6 +1546,7 @@ def build_jooble_dashboard(
         _area(page, every_ad, area)
     page.add(AREAS_SCRIPT)
     page.add(f"<h2 id='leyenda'>Cómo se clasifican las ofertas</h2>{taxonomy_legend()}")
+    page.add(_both_list(every_ad))
     page.add(f"<style>{table_filters.CSS}</style>{table_filters.SCRIPT}")
     return _write(page, path)
 
