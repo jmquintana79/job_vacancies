@@ -75,7 +75,15 @@ SECTOR_RULES: tuple[SectorRule, ...] = (
         r"recruit|staffing|headhunt|seleccion de personal|empresa de trabajo temporal"
         r"|employment agency|temporary work|human resource|recursos humanos|\bett\b",
     ),
-    SectorRule("Seguros", r"segur|insur|reaseg|reinsur|mutua\b|assicuraz"),
+    # Alarms, guards and cash in transit. Cybersecurity is not here: it is software or consulting
+    SectorRule(
+        "Seguridad",
+        r"(?<!cyber)(?<!cyber )(?<!computer )(?<!information )(?<!network )security industry"
+        r"|private security|security guard|cash-in-transit|empresas? de seguridad"
+        r"|seguridad privada|\bvigilancia",
+    ),
+    # Not "seguridad" nor "ciberseguridad"
+    SectorRule("Seguros", r"segur(?!id)|insur|reaseg|reinsur|mutua\b|assicuraz"),
     SectorRule(
         "Banca y finanzas",
         r"\bbanc|\bbank|financ|credit|payment|\bpagos?\b|fintech|invest|asset management"

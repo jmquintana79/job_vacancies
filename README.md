@@ -191,7 +191,8 @@ empresa y sectores, no ofertas.
 4. **A mano**, empresa a empresa: en `companies.csv` cambia `sector` y pon `source` = `manual`;
    esas filas no se vuelven a tocar.
 
-Sectores: Recruiter / ETT, Seguros, Banca y finanzas, Salud y farma, Energía y utilities,
+Sectores: Recruiter / ETT, Seguridad (alarmas, vigilancia y transporte de fondos; no la
+ciberseguridad), Seguros, Banca y finanzas, Salud y farma, Energía y utilities,
 Telecomunicaciones, Consultoría y servicios IT, Tecnología y software, Retail y consumo, Defensa
 y aeroespacial, Industria y automoción, Transporte y logística, Medios y entretenimiento, Sector
 público y educación, Inmobiliaria y construcción, Turismo y hostelería, Otros (Wikidata da una
@@ -391,6 +392,7 @@ invoke dev.test --slow      # incluye las descargas reales
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 0.9.4 | 2026-12-21 | Sector nuevo «Seguridad» (alarmas, vigilancia y transporte de fondos), que antes caía en «Otros» o en «Seguros»; el resto de empresas de «Otros» pasa a un sector concreto cuando lo tiene |
 | 0.9.3 | 2026-12-21 | Las ofertas sin nombre de empresa dejan de salir en los dashboards, y se puede descartar una oferta concreta en `reference/excluded_ads.csv` |
 | 0.9.2 | 2026-12-17 | Roles más fiables: «Data & Analytics» como nombre del equipo ya no cuenta como data analyst, roles nuevos «business analyst» y «gestión de proyectos», y un data analyst que usa Power BI deja de contar como BI; en las favoritas se descartan las ofertas cuyo texto nombra a otra empresa |
 | 0.9.1 | 2026-12-17 | Empresas favoritas: los porcentajes de puestos y niveles se calculan solo sobre las vacantes de tus roles |

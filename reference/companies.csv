@@ -2,7 +2,7 @@ company,key,aliases,sector,source,wikidata_id,industries,updated
 10x Team,10x team,10x Team,sin clasificar,,,,2026-12-21
 2217 BD Switzerland Sarl 2217,bd switzerland sarl 2217,2217 BD Switzerland Sarl 2217,Salud y farma,user keyword,,,2026-12-21
 24 Liesno Buno SL,liesno buno,24 Liesno Buno SL,sin clasificar,,,,2026-12-15
-360learning,360learning,360learning,Otros,wikidata,Q17173066,,2026-12-17
+360learning,360learning,360learning,Tecnología y software,user keyword,Q17173066,,2026-12-21
 "930G DWS International GmbH, Madrid Branch","930g dws international gmbh, madrid branch","930G DWS International GmbH, Madrid Branch",sin clasificar,,,,2026-12-14
 ABB,abb,ABB,Energía y utilities,wikidata,Q52825,robotics | electrical engineering,2026-12-15
 About Your Talent,about your talent,About Your Talent,Recruiter / ETT,user keyword,,,2026-12-21
@@ -57,7 +57,7 @@ Arb Interactive,arb interactive,Arb Interactive,sin clasificar,,,,2026-12-20
 Arbentia,arbentia,Arbentia,Consultoría y servicios IT,user keyword,,,2026-12-21
 Arelance,arelance,Arelance,sin clasificar,,,,2026-12-14
 ARQ,arq,ARQ,sin clasificar,,,,2026-12-21
-Arrow Electronics,arrow electronics,Arrow Electronics,Otros,wikidata,Q2059537,product distribution,2026-12-21
+Arrow Electronics,arrow electronics,Arrow Electronics,Industria y automoción,user keyword,Q2059537,product distribution,2026-12-21
 Arsys,arsys,Arsys,Tecnología y software,wikidata,Q5706430,internet hosting service | domain name registrar | cloud computing | mailbox provider,2026-12-14
 Articultura,articultura,Articultura,sin clasificar,,,,2026-12-15
 Ashby,ashby,Ashby,sin clasificar,,,,2026-12-17
@@ -163,7 +163,7 @@ Concentrix,concentrix,Concentrix,sin clasificar,,,,2026-12-17
 Conectando Talento,conectando talento,Conectando Talento,sin clasificar,,,,2026-12-19
 Constructor,constructor,Constructor,Inmobiliaria y construcción,keywords,,,2026-12-17
 Consultia IT,consultia it,Consultia IT,Consultoría y servicios IT,keywords,,,2026-12-14
-Consum,consum,Consum,Otros,wikidata,Q8350308,product distribution,2026-12-19
+Consum,consum,Consum,Retail y consumo,user keyword,Q8350308,product distribution,2026-12-21
 CONVOTIS Iberia,convotis,CONVOTIS Iberia,sin clasificar,,,,2026-12-15
 Creandum,creandum,Creandum,sin clasificar,,,,2026-12-16
 Criteo,criteo,Criteo,Medios y entretenimiento,user keyword,Q2814507,IT systems and software consulting,2026-12-21
@@ -171,7 +171,7 @@ Cronoshare.com,cronoshare.com,Cronoshare.com,sin clasificar,,,,2026-12-15
 Crystalia Glass,crystalia glass,Crystalia Glass,sin clasificar,,,,2026-12-16
 Cuatrecasas,cuatrecasas,Cuatrecasas,sin clasificar,,,,2026-12-16
 Cytiva,cytiva,Cytiva,Salud y farma,wikidata,Q98654256,biotechnology,2026-12-16
-Danaher,danaher,Danaher,Otros,wikidata,Q1159256,conglomerate,2026-12-15
+Danaher,danaher,Danaher,Salud y farma,user keyword,Q1159256,conglomerate,2026-12-21
 Dandy,dandy,Dandy,sin clasificar,,,,2026-12-20
 Daon,daon,Daon,sin clasificar,,,,2026-12-15
 Darwin Recruitment,darwin recruitment,Darwin Recruitment,Recruiter / ETT,keywords,,,2026-12-17
@@ -192,7 +192,7 @@ Doméstiko.com,domestiko.com,Doméstiko.com | Domestiko.com,Recruiter / ETT,user
 Doodle AG,doodle,Doodle AG,sin clasificar,,,,2026-12-14
 DTH EUROPA,dth,DTH EUROPA,Sector público y educación,wikidata,Q5215207,higher education,2026-12-14
 Duduo,duduo,Duduo,sin clasificar,,,,2026-12-14
-DXC Technology,dxc technology,DXC Technology,Otros,wikidata,Q28782856,quaternary sector of the economy,2026-12-14
+DXC Technology,dxc technology,DXC Technology,Consultoría y servicios IT,user keyword,Q28782856,quaternary sector of the economy,2026-12-21
 Eacnur,eacnur,Eacnur,Otros,user keyword,,,2026-12-21
 Earlybird Farm,earlybird farm,Earlybird Farm,sin clasificar,,,,2026-12-14
 Ebury,ebury,Ebury,Banca y finanzas,user keyword,,,2026-12-21
@@ -204,7 +204,7 @@ El Corte Inglés,el corte ingles,El Corte Inglés,Retail y consumo,wikidata,Q623
 ElevenLabs,elevenlabs,ElevenLabs,Tecnología y software,wikidata,Q116798355,artificial intelligence | technology,2026-12-14
 Emerald Stay,emerald stay,Emerald Stay,sin clasificar,,,,2026-12-16
 emocional.com,emocional.com,emocional.com,sin clasificar,,,,2026-12-19
-Empresa de Seguridad,empresa de seguridad,Empresa de Seguridad,Seguros,keywords,,,2026-12-19
+Empresa de Seguridad,empresa de seguridad,Empresa de Seguridad,Seguridad,keywords,,,2026-12-21
 Enbi Group,enbi,Enbi Group,sin clasificar,,,,2026-12-16
 Engie,engie,Engie,Energía y utilities,wikidata,Q13416787,energy industry | facility management | waste management,2026-12-14
 Enlightenergy/99.006,enlightenergy/99.006,Enlightenergy/99.006,Energía y utilities,keywords,,,2026-12-21
@@ -323,7 +323,7 @@ Infovista,infovista,Infovista,sin clasificar,,,,2026-12-16
 Infraspeak,infraspeak,Infraspeak,sin clasificar,,,,2026-12-16
 Infront,infront,Infront,Banca y finanzas,wikidata,Q141927939,fintech | software industry,2026-12-14
 ING,ing,ING | ING HUBS SPAIN,Banca y finanzas,wikidata,Q645708,financial services | economics of banking | financial sector,2026-12-21
-Ingeteam,ingeteam,Ingeteam,Otros,wikidata,Q9008479,engineering,2026-12-21
+Ingeteam,ingeteam,Ingeteam,Energía y utilities,user keyword,Q9008479,engineering,2026-12-21
 Ingram Micro,ingram micro,Ingram Micro,Tecnología y software,wikidata,Q324616,"Wholesale of computers, computer peripheral equipment and software",2026-12-14
 Initium Software,initium software,Initium Software | Initiumsoft,Consultoría y servicios IT,user keyword,,,2026-12-21
 Innocv Solutions,innocv solutions,Innocv Solutions | INNOCV Solutions S.L.U.,Consultoría y servicios IT,user keyword,,,2026-12-21
@@ -460,7 +460,7 @@ Oliver Wyman,oliver wyman,Oliver Wyman,Consultoría y servicios IT,wikidata,Q172
 "Omega CRM Consulting, S.L.U.",omega crm consulting,"Omega CRM Consulting, S.L.U.",Consultoría y servicios IT,keywords,,,2026-12-18
 Onapsis,onapsis,Onapsis,sin clasificar,,,,2026-12-17
 "OneTrust, LLC",onetrust,"OneTrust, LLC",sin clasificar,,,,2026-12-18
-Open Cosmos,open cosmos,Open Cosmos,Otros,wikidata,Q125456828,geospatial industry,2026-12-17
+Open Cosmos,open cosmos,Open Cosmos,Defensa y aeroespacial,user keyword,Q125456828,geospatial industry,2026-12-21
 OpenTrain AI,opentrain ai,OpenTrain AI,sin clasificar,,,,2026-12-21
 Opinov8,opinov8,Opinov8,sin clasificar,,,,2026-12-18
 Optimapharm d.o.o.,optimapharm d.o.o,Optimapharm d.o.o.,sin clasificar,,,,2026-12-15
@@ -496,7 +496,7 @@ ProfilHQ,profilhq,ProfilHQ,sin clasificar,,,,2026-12-16
 Progress Partners,progress partners,Progress Partners,sin clasificar,,,,2026-12-15
 Prolific,prolific,Prolific,sin clasificar,,,,2026-12-15
 Prophero,prophero,Prophero,sin clasificar,,,,2026-12-14
-Prosegur,prosegur,Prosegur,Otros,wikidata,Q1533296,Cash-in-transit,2026-12-14
+Prosegur,prosegur,Prosegur,Seguridad,user keyword,Q1533296,Cash-in-transit,2026-12-21
 Prosper Ai,prosper ai,Prosper Ai,sin clasificar,,,,2026-12-20
 Prowler,prowler,Prowler,sin clasificar,,,,2026-12-19
 Pss Tecnologías De La Información,pss tecnologias de la informacion,Pss Tecnologías De La Información,Tecnología y software,keywords,,,2026-12-20
@@ -550,7 +550,7 @@ Secfix,secfix,Secfix,sin clasificar,,,,2026-12-19
 Seedtag,seedtag,Seedtag,Medios y entretenimiento,user keyword,,,2026-12-21
 Segula Technologies,segula technologies,Segula Technologies,Consultoría y servicios IT,wikidata,Q3477761,"engineering, technical studies",2026-12-14
 Seidor Group,seidor,Seidor Group,sin clasificar,,,,2026-12-20
-Selectra,selectra,Selectra,Otros,wikidata,Q28496891,"various specialized, scientific and technical activities",2026-12-16
+Selectra,selectra,Selectra,Energía y utilities,user keyword,Q28496891,"various specialized, scientific and technical activities",2026-12-21
 Semperis,semperis,Semperis,sin clasificar,,,,2026-12-21
 SENER,sener,SENER | Sener,Consultoría y servicios IT,wikidata,Q5798323,consulting company,2026-12-14
 Sener en Ingeniería,sener en ingenieria,Sener en Ingeniería,sin clasificar,,,,2026-12-14
@@ -628,12 +628,12 @@ Thermo Fisher Scientific,thermo fisher scientific,Thermo Fisher Scientific,Salud
 Third-Party Job Posts,third-party job posts,Third-Party Job Posts,sin clasificar,,,,2026-12-21
 Thomas Morgan Institute,thomas morgan institute,Thomas Morgan Institute,sin clasificar,,,,2026-12-18
 Thomas Morgan International,thomas morgan international,Thomas Morgan International,sin clasificar,,,,2026-12-20
-"TK Elevator Ibérica Holding, SLU",tk elevator,"TK Elevator Ibérica Holding, SLU | Tk Elevator",Otros,wikidata,Q2430466,mechanical engineering,2026-12-15
+"TK Elevator Ibérica Holding, SLU",tk elevator,"TK Elevator Ibérica Holding, SLU | Tk Elevator",Industria y automoción,user keyword,Q2430466,mechanical engineering,2026-12-21
 TomTom,tomtom,TomTom,Tecnología y software,wikidata,Q682144,consumer electronics industry | geospatial industry,2026-12-14
 Torq,torq,Torq,sin clasificar,,,,2026-12-21
 TPI Composites,tpi composites,TPI Composites,sin clasificar,,,,2026-12-21
 Transamerica,transamerica,Transamerica,Seguros,wikidata,Q1567477,insurance,2026-12-14
-TransPerfect,transperfect,TransPerfect,Otros,wikidata,Q7833640,translation,2026-12-18
+TransPerfect,transperfect,TransPerfect,Medios y entretenimiento,user keyword,Q7833640,translation,2026-12-21
 Trdc,trdc,Trdc,sin clasificar,,,,2026-12-14
 Tremendous,tremendous,Tremendous,Banca y finanzas,wikidata,Q140281024,fintech,2026-12-20
 Triangle Solutions,triangle solutions,Triangle Solutions,sin clasificar,,,,2026-12-17
@@ -660,7 +660,7 @@ Velford,velford,Velford,sin clasificar,,,,2026-12-17
 Veolia Environnement,veolia environnement,Veolia Environnement,Energía y utilities,wikidata,Q1632461,water supply | waste management,2026-12-20
 Veralto,veralto,Veralto,sin clasificar,,,,2026-12-20
 Veriff,veriff,Veriff,Tecnología y software,wikidata,Q65256461,technology industry,2026-12-20
-Verisure,verisure,Verisure,Otros,wikidata,Q9093034,security industry,2026-12-17
+Verisure,verisure,Verisure,Seguridad,user keyword,Q9093034,security industry,2026-12-21
 Vermont Solutions,vermont solutions,Vermont Solutions,Consultoría y servicios IT,wikidata,Q139982264,information technology consulting,2026-12-14
 Veterinary Staff,veterinary staff,Veterinary Staff,sin clasificar,,,,2026-12-21
 VHIR,vhir,VHIR,sin clasificar,,,,2026-12-16

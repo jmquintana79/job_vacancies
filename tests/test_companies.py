@@ -41,6 +41,13 @@ def test_normalize_company(name: str, key: str) -> None:
         ("aerospace industry", "Defensa y aeroespacial"),
         ("Airbus Defence and Space", "Defensa y aeroespacial"),
         ("automotive industry", "Industria y automoción"),
+        ("security industry", "Seguridad"),
+        ("Cash-in-transit", "Seguridad"),
+        ("Empresa de Seguridad", "Seguridad"),
+        ("Línea Directa Aseguradora", "Seguros"),
+        ("cybersecurity industry", None),
+        ("Acme Ciberseguridad", None),
+        ("Farmacovigilancia Acme", "Salud y farma"),
         ("Acme", None),
     ],
 )
