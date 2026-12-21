@@ -6,8 +6,7 @@ company,key,aliases,sector,source,wikidata_id,industries,updated
 "930G DWS International GmbH, Madrid Branch","930g dws international gmbh, madrid branch","930G DWS International GmbH, Madrid Branch",sin clasificar,,,,2026-12-14
 ABB,abb,ABB,Energía y utilities,wikidata,Q52825,robotics | electrical engineering,2026-12-15
 About Your Talent,about your talent,About Your Talent,Recruiter / ETT,user keyword,,,2026-12-21
-Accenture España,accenture,Accenture España | TECNILOGICA ECOS. Company,Consultoría y servicios IT,wikidata,Q338825,management consulting industry | information technology | professional services industry,2026-12-21
-Accenture S.L. Company,accenture s.l. company,Accenture S.L. Company,sin clasificar,,,,2026-12-14
+Accenture España,accenture,Accenture España | TECNILOGICA ECOS. Company | Accenture S.L. Company,Consultoría y servicios IT,wikidata,Q338825,management consulting industry | information technology | professional services industry,2026-12-21
 Accounting & Finance· Full-time,accounting & finance· full-time,Accounting & Finance· Full-time,Banca y finanzas,keywords,,,2026-12-16
 Accumin,accumin,Accumin,Inmobiliaria y construcción,wikidata,Q138208928,real estate appraisal,2026-12-14
 ACT,act,ACT,sin clasificar,,,,2026-12-21
@@ -36,12 +35,10 @@ ALDES ALD Automotive SA,aldes ald automotive,ALDES ALD Automotive SA,Industria y
 Aldia,aldia,Aldia | ALDIA,sin clasificar,,,,2026-12-14
 Aligned Labs,aligned labs,Aligned Labs,sin clasificar,,,,2026-12-19
 Alignerr,alignerr,Alignerr,sin clasificar,,,,2026-12-19
-ALK-Abelló A/S,alk-abello a/s,"ALK-Abelló A/S | ALK-Abelló, A/S | Alk Abello Spa | ALK Nordic A/S",Salud y farma,wikidata,Q4652383,pharmaceutical industry,2026-12-21
-ALK-Abelló Nordic,alk-abello nordic,ALK-Abelló Nordic,sin clasificar,,,,2026-12-14
+ALK-Abelló A/S,alk-abello a/s,"ALK-Abelló A/S | ALK-Abelló, A/S | Alk Abello Spa | ALK Nordic A/S | ALK-Abelló Nordic",Salud y farma,wikidata,Q4652383,pharmaceutical industry,2026-12-21
 Allfunds,allfunds,Allfunds,sin clasificar,,,,2026-12-16
 Allfunds Bank SAU,allfunds bank,Allfunds Bank SAU,Banca y finanzas,wikidata,Q131553771,other monetary intermediations,2026-12-18
-Allianz Insurance,allianz insurance,Allianz Insurance,Seguros,keywords,,,2026-12-14
-Allianz Seguros,allianz seguros,Allianz Seguros | Allianz | Allianz Commercial,Seguros,keywords,,,2026-12-21
+Allianz Seguros,allianz seguros,Allianz Seguros | Allianz | Allianz Commercial | Allianz Insurance,Seguros,keywords,,,2026-12-21
 Almanac Barcelona,almanac barcelona,Almanac Barcelona,sin clasificar,,,,2026-12-16
 Almato Iberia,almato,Almato Iberia,Tecnología y software,wikidata,Q141753761,software industry | enterprise software,2026-12-18
 Alpaca,alpaca,Alpaca,sin clasificar,,,,2026-12-19
@@ -94,7 +91,7 @@ Ayming Group,ayming,Ayming Group,Consultoría y servicios IT,user keyword,,,2026
 Azertium IT Global Services SL,azertium it global services,Azertium IT Global Services SL,sin clasificar,,,,2026-12-20
 B2X Care Solutions GmbH,b2x care solutions,B2X Care Solutions GmbH,sin clasificar,,,,2026-12-15
 Babel,babel,Babel | Babel Sistemas,Consultoría y servicios IT,manual,,,2026-12-21
-Banco Santander SA,banco santander,Banco Santander SA | Santander | Santander Group,Banca y finanzas,wikidata,Q6496310,economics of banking | financial services | financial sector,2026-12-21
+Banco Santander SA,banco santander,"Banco Santander SA | Santander | Santander Group | SCH Banco Santander, S.A.",Banca y finanzas,wikidata,Q6496310,economics of banking | financial services | financial sector,2026-12-21
 Baoss,baoss,Baoss,Consultoría y servicios IT,user keyword,,,2026-12-21
 BASF,basf,BASF,Industria y automoción,wikidata,Q9401,chemical industry | plant protection | extraction of petroleum,2026-12-14
 BayWa r.e. AG,baywa r.e,BayWa r.e. AG,sin clasificar,,,,2026-12-15
@@ -318,7 +315,6 @@ Illumiti Inc.,illumiti,Illumiti Inc.,sin clasificar,,,,2026-12-15
 Ilunion,ilunion,Ilunion,sin clasificar,,,,2026-12-14
 Importante grupo,importante,Importante grupo,sin clasificar,,,,2026-12-20
 Incosa,incosa,Incosa,Inmobiliaria y construcción,user keyword,,,2026-12-21
-IND-Medtronic MiniMed,ind-medtronic minimed,IND-Medtronic MiniMed,Salud y farma,user keyword,,,2026-12-21
 Indra Group,indra,Indra Group | Indra,Defensa y aeroespacial,user keyword,,,2026-12-15
 Ineco,ineco,Ineco,Transporte y logística,wikidata,Q30252832,transport industry,2026-12-14
 Inetum,inetum,Inetum,Consultoría y servicios IT,wikidata,Q2408075,information technology consulting | IT systems and software consulting,2026-12-14
@@ -329,8 +325,7 @@ Infront,infront,Infront,Banca y finanzas,wikidata,Q141927939,fintech | software 
 ING,ing,ING | ING HUBS SPAIN,Banca y finanzas,wikidata,Q645708,financial services | economics of banking | financial sector,2026-12-21
 Ingeteam,ingeteam,Ingeteam,Otros,wikidata,Q9008479,engineering,2026-12-21
 Ingram Micro,ingram micro,Ingram Micro,Tecnología y software,wikidata,Q324616,"Wholesale of computers, computer peripheral equipment and software",2026-12-14
-Initium Software,initium software,Initium Software,Tecnología y software,keywords,,,2026-12-14
-Initiumsoft,initiumsoft,Initiumsoft,Consultoría y servicios IT,user keyword,,,2026-12-21
+Initium Software,initium software,Initium Software | Initiumsoft,Consultoría y servicios IT,user keyword,,,2026-12-21
 Innocv Solutions,innocv solutions,Innocv Solutions | INNOCV Solutions S.L.U.,Consultoría y servicios IT,user keyword,,,2026-12-21
 INNTECI - QUID - BGWI,innteci - quid - bgwi,INNTECI - QUID - BGWI,sin clasificar,,,,2026-12-21
 Inshared,inshared,Inshared,Seguros,user keyword,,,2026-12-21
@@ -434,7 +429,7 @@ Michael Page,michael page,Michael Page,Recruiter / ETT,recruiters,,,2026-12-14
 Michael Page Sweden,michael page sweden,Michael Page Sweden,Recruiter / ETT,recruiters,,,2026-12-14
 micro1,micro1,micro1,sin clasificar,,,,2026-12-20
 "Miebach Consulting, S.A.U.",miebach consulting,"Miebach Consulting, S.A.U.",Consultoría y servicios IT,keywords,,,2026-12-14
-Minimed,minimed,Minimed,Salud y farma,user keyword,,,2026-12-21
+Minimed,minimed,Minimed | IND-Medtronic MiniMed,Salud y farma,user keyword,,,2026-12-21
 Minsait,minsait,Minsait,Consultoría y servicios IT,user keyword,,,2026-12-15
 Modea,modea,Modea,sin clasificar,,,,2026-12-19
 Modern Talent Hub,modern talent hub,Modern Talent Hub,sin clasificar,,,,2026-12-20
@@ -547,7 +542,6 @@ Santalucía Seguros,santalucia seguros,Santalucía Seguros,Seguros,keywords,,,20
 SAPINDEX,sapindex,SAPINDEX,Recruiter / ETT,user keyword,,,2026-12-21
 Sartorius,sartorius,Sartorius,Salud y farma,wikidata,Q175835,"pharmaceutical industry | Manufacture of instruments and appliances for measuring, testing and navigation | Precision engineering and optical industry | biotechnology",2026-12-14
 Satispay,satispay,Satispay,sin clasificar,,,,2026-12-20
-"SCH Banco Santander, S.A.",sch banco santander,"SCH Banco Santander, S.A.",Banca y finanzas,keywords,,,2026-12-14
 Schneider Electric,schneider electric,Schneider Electric | Schneider Electric Corp | Schneider Electric España,Energía y utilities,wikidata,Q49053,electrical industry | production of electrical distribution and control equipment,2026-12-14
 SCI Comunidad,sci comunidad,SCI Comunidad,sin clasificar,,,,2026-12-16
 SCI Serviclients,sci serviclients,SCI Serviclients | ServiClients,Consultoría y servicios IT,user keyword,,,2026-12-21
@@ -614,8 +608,7 @@ TAPTAP Peru,taptap peru,TAPTAP Peru,sin clasificar,,,,2026-12-14
 Tarlogic Security,tarlogic security,Tarlogic Security,sin clasificar,,,,2026-12-18
 Team International Services,team international services,Team International Services,Consultoría y servicios IT,wikidata,Q142194972,information technology consulting,2026-12-15
 team.blue Global,team.blue global,team.blue Global,sin clasificar,,,,2026-12-21
-Tecdata,tecdata,Tecdata,Consultoría y servicios IT,user keyword,,,2026-12-21
-Tecdata Engineering,tecdata engineering,Tecdata Engineering | TECDATA ENGINEERING,Consultoría y servicios IT,user keyword,,,2026-12-21
+Tecdata Engineering,tecdata engineering,Tecdata Engineering | TECDATA ENGINEERING | Tecdata,Consultoría y servicios IT,user keyword,,,2026-12-21
 Telcosec,telcosec,Telcosec,sin clasificar,,,,2026-12-16
 Telefónica S.A.,telefonica,Telefónica S.A. | Telefónica,Telecomunicaciones,wikidata,Q160229,telecommunications industry | telecommunications,2026-12-14
 Teleperformance Spain,teleperformance,Teleperformance Spain | Teleperformance España,Medios y entretenimiento,wikidata,Q2392255,advertising agency activities,2026-12-14
@@ -661,8 +654,7 @@ UNLIMITECK COMPANY BUILDER SL,unlimiteck company builder,UNLIMITECK COMPANY BUIL
 UST,ust,UST,Consultoría y servicios IT,manual,,,2026-12-21
 Vaes Consultancy,vaes consultancy,Vaes Consultancy,Consultoría y servicios IT,keywords,,,2026-12-18
 Vaic,vaic,Vaic,sin clasificar,,,,2026-12-16
-Veeva,veeva,Veeva,Salud y farma,user keyword,,,2026-12-21
-Veeva Systems,veeva systems,Veeva Systems,Salud y farma,user keyword,Q24204493,software industry,2026-12-21
+Veeva Systems,veeva systems,Veeva Systems | Veeva,Salud y farma,user keyword,Q24204493,software industry,2026-12-21
 Vegaamericas,vegaamericas,Vegaamericas,sin clasificar,,,,2026-12-20
 Velford,velford,Velford,sin clasificar,,,,2026-12-17
 Veolia Environnement,veolia environnement,Veolia Environnement,Energía y utilities,wikidata,Q1632461,water supply | waste management,2026-12-20
