@@ -413,6 +413,7 @@ invoke dev.test --slow      # incluye las descargas reales
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 0.10.2 | 2026-12-21 | Sector para 442 empresas que no lo tenían y unión de 28 nombres repetidos |
 | 0.10.1 | 2026-12-21 | Tabla con las ofertas de ciberseguridad relacionadas con datos al final del dashboard de ofertas |
 | 0.10.0 | 2026-12-21 | Área de ciberseguridad (rol, búsqueda en Jooble y skills propias) y grupo de puestos que la juntan con datos e IA, separados de datos e IA en los dashboards |
 | 0.9.5 | 2026-12-21 | Sector nuevo «Ciberseguridad», separado de «Seguridad», que queda solo para la física |

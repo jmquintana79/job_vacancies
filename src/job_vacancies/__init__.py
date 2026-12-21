@@ -1,3 +1,3 @@
 """Job Vacancies: collection and analysis of job vacancies in Madrid."""
 
-__version__ = "0.10.1"
+__version__ = "0.10.2"
