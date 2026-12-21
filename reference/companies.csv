@@ -66,7 +66,7 @@ ASQ,asq,ASQ,sin clasificar,,,,2026-12-18
 Assured,assured,Assured,sin clasificar,,,,2026-12-19
 Astrafy SA,astrafy,Astrafy SA,sin clasificar,,,,2026-12-14
 Astreya Spain,astreya,Astreya Spain,sin clasificar,,,,2026-12-18
-Asymmetric Research,asymmetric research,Asymmetric Research,sin clasificar,,,,2026-12-19
+Asymmetric Research,asymmetric research,Asymmetric Research,Ciberseguridad,user keyword,,,2026-12-21
 ATG Europe Ltd.,atg,ATG Europe Ltd.,Medios y entretenimiento,wikidata,Q4668637,gambling,2026-12-14
 Atila Financiera,atila financiera,Atila Financiera,Banca y finanzas,keywords,,,2026-12-15
 Atradius N.V. (Italy),atradius n.v. italy,Atradius N.V. (Italy),sin clasificar,,,,2026-12-14
@@ -135,7 +135,7 @@ Cbtalents,cbtalents,Cbtalents,sin clasificar,,,,2026-12-16
 Celonis,celonis,Celonis,sin clasificar,,,,2026-12-15
 CGC,cgc,CGC,Consultoría y servicios IT,manual,,,2026-12-21
 ChainGPT,chaingpt,ChainGPT,sin clasificar,,,,2026-12-21
-Chainguard,chainguard,Chainguard,sin clasificar,,,,2026-12-21
+Chainguard,chainguard,Chainguard,Ciberseguridad,user keyword,,,2026-12-21
 Checkatrade,checkatrade,Checkatrade,sin clasificar,,,,2026-12-20
 Cimpress/Vista/National Pen,cimpress/vista/national pen,Cimpress/Vista/National Pen,sin clasificar,,,,2026-12-19
 Civica Soft,civica soft,Civica Soft,Consultoría y servicios IT,user keyword,,,2026-12-21
@@ -173,7 +173,7 @@ Cuatrecasas,cuatrecasas,Cuatrecasas,sin clasificar,,,,2026-12-16
 Cytiva,cytiva,Cytiva,Salud y farma,wikidata,Q98654256,biotechnology,2026-12-16
 Danaher,danaher,Danaher,Salud y farma,user keyword,Q1159256,conglomerate,2026-12-21
 Dandy,dandy,Dandy,sin clasificar,,,,2026-12-20
-Daon,daon,Daon,sin clasificar,,,,2026-12-15
+Daon,daon,Daon,Tecnología y software,user keyword,,,2026-12-21
 Darwin Recruitment,darwin recruitment,Darwin Recruitment,Recruiter / ETT,keywords,,,2026-12-17
 Databay Solutions S.L.,databay solutions,Databay Solutions S.L.,sin clasificar,,,,2026-12-19
 DayOne Data Centers Ltd.,dayone data centers,DayOne Data Centers Ltd.,sin clasificar,,,,2026-12-14
@@ -239,7 +239,7 @@ Ferrovial,ferrovial,Ferrovial,Transporte y logística,wikidata,Q1408037,transpor
 Ferrovial Construction (old),ferrovial construction old,Ferrovial Construction (old),Inmobiliaria y construcción,keywords,,,2026-12-14
 FeverUp,feverup,FeverUp,sin clasificar,,,,2026-12-19
 Fiction Express Education,fiction express education,Fiction Express Education,Sector público y educación,keywords,,,2026-12-17
-Filigran,filigran,Filigran,sin clasificar,,,,2026-12-16
+Filigran,filigran,Filigran,Ciberseguridad,user keyword,,,2026-12-21
 FinAgra,finagra,FinAgra,Otros,wikidata,Q132066382,,2026-12-21
 Finom,finom,Finom,Banca y finanzas,wikidata,Q101552584,fintech,2026-12-20
 Finsolutia,finsolutia,Finsolutia,sin clasificar,,,,2026-12-14
@@ -287,7 +287,7 @@ Gruporuiz,gruporuiz,Gruporuiz,Transporte y logística,user keyword,,,2026-12-21
 Grúas Sáez S.L.,gruas saez,Grúas Sáez S.L.,sin clasificar,,,,2026-12-21
 GSD INTERNATIONAL SCHOOL BUITRAGO,gsd international school buitrago,GSD INTERNATIONAL SCHOOL BUITRAGO,Sector público y educación,keywords,,,2026-12-16
 "GTT Communications, Inc.",gtt communications,"GTT Communications, Inc.",sin clasificar,,,,2026-12-18
-GuidePoint Security,guidepoint security,GuidePoint Security,sin clasificar,,,,2026-12-19
+GuidePoint Security,guidepoint security,GuidePoint Security,Ciberseguridad,user keyword,,,2026-12-21
 H.B. Fuller,h.b. fuller,H.B. Fuller,Industria y automoción,wikidata,Q20486915,chemical industry,2026-12-18
 haddock,haddock,haddock,sin clasificar,,,,2026-12-16
 Happy Koala LLC,happy koala,Happy Koala LLC,sin clasificar,,,,2026-12-16
@@ -310,7 +310,7 @@ HP,hp,HP,sin clasificar,,,,2026-12-15
 Huzzle ?,huzzle ?,Huzzle ?,sin clasificar,,,,2026-12-15
 HyperGuest,hyperguest,HyperGuest,sin clasificar,,,,2026-12-21
 Iax GmbH,iax,Iax GmbH,sin clasificar,,,,2026-12-17
-Illumio,illumio,Illumio,Tecnología y software,wikidata,Q19881127,business software industry,2026-12-21
+Illumio,illumio,Illumio,Ciberseguridad,user keyword,Q19881127,business software industry,2026-12-21
 Illumiti Inc.,illumiti,Illumiti Inc.,sin clasificar,,,,2026-12-15
 Ilunion,ilunion,Ilunion,sin clasificar,,,,2026-12-14
 Importante grupo,importante,Importante grupo,sin clasificar,,,,2026-12-20
@@ -458,8 +458,8 @@ Offchain Labs,offchain labs,Offchain Labs,sin clasificar,,,,2026-12-19
 OGC Global,ogc global,OGC Global | Ogcglobal,Consultoría y servicios IT,user keyword,,,2026-12-21
 Oliver Wyman,oliver wyman,Oliver Wyman,Consultoría y servicios IT,wikidata,Q1726060,management consulting industry,2026-12-14
 "Omega CRM Consulting, S.L.U.",omega crm consulting,"Omega CRM Consulting, S.L.U.",Consultoría y servicios IT,keywords,,,2026-12-18
-Onapsis,onapsis,Onapsis,sin clasificar,,,,2026-12-17
-"OneTrust, LLC",onetrust,"OneTrust, LLC",sin clasificar,,,,2026-12-18
+Onapsis,onapsis,Onapsis,Ciberseguridad,user keyword,,,2026-12-21
+"OneTrust, LLC",onetrust,"OneTrust, LLC",Tecnología y software,user keyword,,,2026-12-21
 Open Cosmos,open cosmos,Open Cosmos,Defensa y aeroespacial,user keyword,Q125456828,geospatial industry,2026-12-21
 OpenTrain AI,opentrain ai,OpenTrain AI,sin clasificar,,,,2026-12-21
 Opinov8,opinov8,Opinov8,sin clasificar,,,,2026-12-18
@@ -498,7 +498,7 @@ Prolific,prolific,Prolific,sin clasificar,,,,2026-12-15
 Prophero,prophero,Prophero,sin clasificar,,,,2026-12-14
 Prosegur,prosegur,Prosegur,Seguridad,user keyword,Q1533296,Cash-in-transit,2026-12-21
 Prosper Ai,prosper ai,Prosper Ai,sin clasificar,,,,2026-12-20
-Prowler,prowler,Prowler,sin clasificar,,,,2026-12-19
+Prowler,prowler,Prowler,Ciberseguridad,user keyword,,,2026-12-21
 Pss Tecnologías De La Información,pss tecnologias de la informacion,Pss Tecnologías De La Información,Tecnología y software,keywords,,,2026-12-20
 Publicis Groupe,publicis groupe,Publicis Groupe | Publicis Groupe España | Publicis Groupe Holdings B.V,Medios y entretenimiento,wikidata,Q1537378,advertising industry | public relations | activities of head offices,2026-12-21
 PwC,pwc,PwC,Consultoría y servicios IT,wikidata,Q488048,consulting company | accounting services | management consulting industry | audit | consultation,2026-12-14
@@ -546,12 +546,12 @@ Schneider Electric,schneider electric,Schneider Electric | Schneider Electric Co
 SCI Comunidad,sci comunidad,SCI Comunidad,sin clasificar,,,,2026-12-16
 SCI Serviclients,sci serviclients,SCI Serviclients | ServiClients,Consultoría y servicios IT,user keyword,,,2026-12-21
 SCIEX,sciex,SCIEX,sin clasificar,,,,2026-12-15
-Secfix,secfix,Secfix,sin clasificar,,,,2026-12-19
+Secfix,secfix,Secfix,Ciberseguridad,user keyword,,,2026-12-21
 Seedtag,seedtag,Seedtag,Medios y entretenimiento,user keyword,,,2026-12-21
 Segula Technologies,segula technologies,Segula Technologies,Consultoría y servicios IT,wikidata,Q3477761,"engineering, technical studies",2026-12-14
 Seidor Group,seidor,Seidor Group,sin clasificar,,,,2026-12-20
 Selectra,selectra,Selectra,Energía y utilities,user keyword,Q28496891,"various specialized, scientific and technical activities",2026-12-21
-Semperis,semperis,Semperis,sin clasificar,,,,2026-12-21
+Semperis,semperis,Semperis,Ciberseguridad,user keyword,,,2026-12-21
 SENER,sener,SENER | Sener,Consultoría y servicios IT,wikidata,Q5798323,consulting company,2026-12-14
 Sener en Ingeniería,sener en ingenieria,Sener en Ingeniería,sin clasificar,,,,2026-12-14
 Seprotec,seprotec,Seprotec,sin clasificar,,,,2026-12-14
@@ -576,11 +576,11 @@ Skillbourg,skillbourg,Skillbourg,Recruiter / ETT,user keyword,,,2026-12-21
 SlipStream IT,slipstream it,SlipStream IT,sin clasificar,,,,2026-12-16
 Slipstream LS,slipstream ls,Slipstream LS,sin clasificar,,,,2026-12-18
 Social You,social you,Social You,sin clasificar,,,,2026-12-16
-Socradar,socradar,Socradar,sin clasificar,,,,2026-12-20
+Socradar,socradar,Socradar,Ciberseguridad,user keyword,,,2026-12-21
 Solaria,solaria,Solaria,Energía y utilities,keywords,,,2026-12-14
 Solstice Advanced Materials,solstice advanced materials,Solstice Advanced Materials,sin clasificar,,,,2026-12-17
 Sopra Steria,sopra steria,Sopra Steria | Sopra Steria España,Consultoría y servicios IT,wikidata,Q21021580,IT systems and software consulting,2026-12-14
-Sosafe,sosafe,Sosafe,sin clasificar,,,,2026-12-21
+Sosafe,sosafe,Sosafe,Ciberseguridad,user keyword,,,2026-12-21
 Sourcing Unicorns,sourcing unicorns,Sourcing Unicorns,sin clasificar,,,,2026-12-18
 Spark Advisors,spark advisors,Spark Advisors,sin clasificar,,,,2026-12-16
 Squareone,squareone,Squareone,sin clasificar,,,,2026-12-16
@@ -605,11 +605,11 @@ TalentHackers,talenthackers,TalentHackers,Recruiter / ETT,user keyword,,,2026-12
 talento-io,talento-io,talento-io,sin clasificar,,,,2026-12-14
 Talgo S.A.,talgo,Talgo S.A.,Industria y automoción,wikidata,Q1100969,Railway car manufacturing,2026-12-16
 TAPTAP Peru,taptap peru,TAPTAP Peru,sin clasificar,,,,2026-12-14
-Tarlogic Security,tarlogic security,Tarlogic Security,sin clasificar,,,,2026-12-18
+Tarlogic Security,tarlogic security,Tarlogic Security,Ciberseguridad,user keyword,,,2026-12-21
 Team International Services,team international services,Team International Services,Consultoría y servicios IT,wikidata,Q142194972,information technology consulting,2026-12-15
 team.blue Global,team.blue global,team.blue Global,sin clasificar,,,,2026-12-21
 Tecdata Engineering,tecdata engineering,Tecdata Engineering | TECDATA ENGINEERING | Tecdata,Consultoría y servicios IT,user keyword,,,2026-12-21
-Telcosec,telcosec,Telcosec,sin clasificar,,,,2026-12-16
+Telcosec,telcosec,Telcosec,Ciberseguridad,user keyword,,,2026-12-21
 Telefónica S.A.,telefonica,Telefónica S.A. | Telefónica,Telecomunicaciones,wikidata,Q160229,telecommunications industry | telecommunications,2026-12-14
 Teleperformance Spain,teleperformance,Teleperformance Spain | Teleperformance España,Medios y entretenimiento,wikidata,Q2392255,advertising agency activities,2026-12-14
 TELUS International AI Inc.,telus international ai,TELUS International AI Inc. | TELUS International,sin clasificar,,,,2026-12-14
@@ -630,7 +630,7 @@ Thomas Morgan Institute,thomas morgan institute,Thomas Morgan Institute,sin clas
 Thomas Morgan International,thomas morgan international,Thomas Morgan International,sin clasificar,,,,2026-12-20
 "TK Elevator Ibérica Holding, SLU",tk elevator,"TK Elevator Ibérica Holding, SLU | Tk Elevator",Industria y automoción,user keyword,Q2430466,mechanical engineering,2026-12-21
 TomTom,tomtom,TomTom,Tecnología y software,wikidata,Q682144,consumer electronics industry | geospatial industry,2026-12-14
-Torq,torq,Torq,sin clasificar,,,,2026-12-21
+Torq,torq,Torq,Ciberseguridad,user keyword,,,2026-12-21
 TPI Composites,tpi composites,TPI Composites,sin clasificar,,,,2026-12-21
 Transamerica,transamerica,Transamerica,Seguros,wikidata,Q1567477,insurance,2026-12-14
 TransPerfect,transperfect,TransPerfect,Medios y entretenimiento,user keyword,Q7833640,translation,2026-12-21

@@ -75,14 +75,18 @@ SECTOR_RULES: tuple[SectorRule, ...] = (
         r"recruit|staffing|headhunt|seleccion de personal|empresa de trabajo temporal"
         r"|employment agency|temporary work|human resource|recursos humanos|\bett\b",
     ),
-    # Alarms, guards and cash in transit. Cybersecurity is not here: it is software or consulting
+    # Physical security: guards, alarms, cash in transit. "security industry" is its Wikidata label
     SectorRule(
         "Seguridad",
-        r"(?<!cyber)(?<!cyber )(?<!computer )(?<!information )(?<!network )security industry"
-        r"|private security|security guard|cash-in-transit|empresas? de seguridad"
-        r"|seguridad privada|\bvigilancia",
+        r"^security industry|private security|security guard|cash-in-transit|\bvigilancia"
+        r"|(?<!ciber)seguridad\b(?! social| informatica| de la informacion)",
     ),
-    # Not "seguridad" nor "ciberseguridad"
+    # "Security" alone, in a company name, is almost always cybersecurity
+    SectorRule(
+        "Ciberseguridad",
+        r"cyber|ciberseg|seguridad (?:informatica|de la informacion)|(?<!social )\bsecurity\b",
+    ),
+    # Not "seguridad": it has a sector of its own
     SectorRule("Seguros", r"segur(?!id)|insur|reaseg|reinsur|mutua\b|assicuraz"),
     SectorRule(
         "Banca y finanzas",
