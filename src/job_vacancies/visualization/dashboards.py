@@ -14,7 +14,16 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-from job_vacancies import analysis, areas, companies, currency, enrichment, remote, skills
+from job_vacancies import (
+    ai_training,
+    analysis,
+    areas,
+    companies,
+    currency,
+    enrichment,
+    remote,
+    skills,
+)
 from job_vacancies import ads as saved_ads
 from job_vacancies.config import DASHBOARDS_DIR, source_dir
 from job_vacancies.visualization import table_filters
@@ -786,6 +795,36 @@ def _day(value: object) -> str:
     return "" if pd.isna(value) else pd.Timestamp(str(value)).strftime("%Y-%m-%d")
 
 
+# Mark of the ads of training AI, for the script that hides them
+AI_ROW = " class='ai'"
+
+
+def _company_cell(row: pd.Series) -> str:
+    """Company, with a tag if it looks for experts to train AI (the filter ignores the tag)."""
+    if pd.isna(row["company"]):
+        return "<td></td>"
+    name = html.escape(str(row["company"]))
+    if not row.get("ai_training", False):
+        return f"<td>{name}</td>"
+    return f"<td data-v='{name}'>{name} <span class='tag'>Entrenar IA</span></td>"
+
+
+def _hide_ai_box(ads: pd.DataFrame) -> str:
+    """Box that hides the ads of training AI, or nothing if there are none.
+
+    It is in every section with lists of ads, and all of them change together. It only shows with
+    JavaScript, which does the hiding (``table_filters.py``).
+    """
+    count = int(ads["ai_training"].sum())
+    if not count:
+        return ""
+    return (
+        "<label class='hide-ai' hidden><input type='checkbox' checked autocomplete='off'> "
+        f"Ocultar las {_fmt(count)} ofertas de empresas que buscan expertos para entrenar IA: "
+        "casi todas son encargos sueltos en remoto</label>"
+    )
+
+
 def _ads_table(ads: pd.DataFrame, with_level: bool = False) -> str:
     """Table of ads with links, in the order given.
 
@@ -794,11 +833,11 @@ def _ads_table(ads: pd.DataFrame, with_level: bool = False) -> str:
         with_level: Add the column of the level, for a table that mixes them.
     """
     rows = "".join(
-        "<tr>"
+        f"<tr{AI_ROW if r.get('ai_training', False) else ''}>"
         f"<td class='day'>{_day(r['updated'])}</td>"
         f"<td><a href='{html.escape(str(r['link']))}' target='_blank' rel='noopener'>"
         f"{html.escape(str(r['title']))}</a></td>"
-        f"<td>{'' if pd.isna(r['company']) else html.escape(str(r['company']))}</td>"
+        f"{_company_cell(r)}"
         f"<td>{'' if pd.isna(r['company']) else html.escape(str(r['sector']))}</td>"
         f"<td title='{'' if pd.isna(r['location']) else html.escape(str(r['location']))}'>"
         f"{html.escape(str(r['area']))}</td>"
@@ -829,11 +868,12 @@ def prepare_ads(ads: pd.DataFrame, company_table: pd.DataFrame | None = None) ->
             names and add their sector; without it every sector is unclassified.
 
     Returns:
-        The enriched ads, with ``sector`` and ``area``.
+        The enriched ads, with ``sector``, ``area`` and ``ai_training``.
     """
     if company_table is None:
         company_table = pd.DataFrame(columns=companies.COLUMNS)
-    return remote.add_area(companies.add_sector(enrichment.enrich(ads), company_table))
+    classified = companies.add_sector(enrichment.enrich(ads), company_table)
+    return ai_training.add_flag(remote.add_area(classified))
 
 
 def jooble_section(
@@ -1022,7 +1062,7 @@ def jooble_section(
         "nivel para plegarlo y en ▾ para filtrar por una columna (el salario, por banda). Los "
         "salarios en otra moneda salen convertidos a euros con el cambio del BCE del día de "
         "publicación (≈) y no cuentan en las gráficas de salario. Cada "
-        "filtro afecta solo a su tabla.</p>"
+        "filtro afecta solo a su tabla.</p>" + _hide_ai_box(listed)
     )
     for level in SENIORITY_ORDER:
         level_ads = listed[listed["seniority"] == level]
@@ -1211,6 +1251,10 @@ th { color: #666666; font-weight: 600; position: sticky; top: 0; background: #ff
 .favs .ads th:nth-child(2) { width: 24%; }
 .favs .ads th:nth-child(7) { width: 96px; }
 .ads td { overflow-wrap: anywhere; }
+.tag { display: inline-block; background: #eeeeee; color: #444444; border-radius: 4px;
+       padding: 0 5px; font-size: 11px; white-space: nowrap; }
+.hide-ai { display: block; font-size: 14px; margin: 12px 0; cursor: pointer; }
+.hide-ai[hidden] { display: none; }
 .areas { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px;
          background: #f9f9f9; padding: 10px 0; }
 .areas[hidden] { display: none; }
@@ -1482,7 +1526,8 @@ def _both_list(every_ad: pd.DataFrame) -> str:
         + f"<p class='source'>{areas.BOTH.definition} Aquí están todas juntas, sin las junior, "
         "de la más reciente a la más antigua. Se ven las 10 primeras; desliza para ver el resto y "
         "pulsa en ▾ para filtrar.</p>"
-        "<details class='level favs' open><summary>Ciberseguridad + datos "
+        + _hide_ai_box(ads)
+        + "<details class='level favs' open><summary>Ciberseguridad + datos "
         f"<span>{_fmt(len(ads))} ofertas: {_fmt(madrid)} de Madrid y {_fmt(len(ads) - madrid)} "
         "remotas del resto de España</span></summary>"
         f"<div class='tablewrap fit10'>{_ads_table(ads, with_level=True)}</div></details>"

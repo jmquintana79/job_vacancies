@@ -29,6 +29,8 @@ Recopilación de vacantes de empleo en Madrid, actuales e históricas, para aná
 - Las áreas (datos e IA, ciberseguridad y las dos a la vez; `areas.py`) se muestran siempre separadas,
   por decisión del usuario: no las sumes en una gráfica ni en un ranking. Lo que encuentra la
   búsqueda de ciberseguridad y no es de ninguna área es ruido y no cuenta.
+- Las ofertas de empresas que buscan expertos para entrenar IA (`ai_training.py`,
+  `reference/ai_training.csv`) se etiquetan y se ocultan por defecto en las tablas: no las borres.
 - Los salarios en otra moneda (`currency.py`, cambio del BCE en `sources/ecb.py`) solo se convierten
   para mostrarlos en las tablas: no los metas en las gráficas ni en las medianas.
 - No se versiona `data/` (salvo los `.gitkeep`) ni los dashboards `ofertas_jooble.html` (el repo es

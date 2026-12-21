@@ -6,6 +6,9 @@ tables inside ``.tablewrap``; without JavaScript they are complete, with no filt
 The value of a cell is its text, or its ``data-v`` attribute when the text is not what one would
 filter by; ``data-v`` can hold several values separated by ``|`` (the skills of an ad). The columns
 whose header is ``#`` (the position in the ranking) have no filter.
+
+The rows with the class ``ai`` (ads of training AI) are hidden while the ``.hide-ai`` boxes are
+ticked. A page without boxes shows them all.
 """
 
 CSS = """
@@ -37,6 +40,9 @@ SCRIPT = """<script>
 (function () {
   var EMPTY = '(vacío)';
   var open = null;  // the only list open: {button, pop, place}
+  var boxes = Array.from(document.querySelectorAll('.hide-ai input'));
+  var hideAi = boxes.length > 0;
+  var tables = [];  // the function that filters each table again
 
   // The ads wrap to several lines, so the height of ten rows is measured rather than fixed
   function fitTenRows() {
@@ -98,7 +104,16 @@ SCRIPT = """<script>
     bar.append(count, ' · ', reset);
     wrap.before(bar);
 
+    var ofAi = rows.filter(function (row) { return row.tr.classList.contains('ai'); }).length;
+    var level = wrap.closest('details.level');
+    var hiddenAi = document.createElement('span');  // so that the count of the heading adds up
+    if (ofAi && boxes.length && level) {
+      hiddenAi.textContent = ' · ' + ofAi + ' de entrenar IA ' + (ofAi === 1 ? 'oculta' : 'ocultas');
+      level.querySelector('summary').append(hiddenAi);
+    }
+
     function passes(row, except) {
+      if (hideAi && row.tr.classList.contains('ai')) return false;
       return Object.keys(chosen).every(function (col) {
         return +col === except || row.values[col].some(function (v) { return chosen[col].has(v); });
       });
@@ -114,7 +129,9 @@ SCRIPT = """<script>
         buttons[col].classList.toggle('on', col in chosen);
       });
       bar.hidden = !Object.keys(chosen).length;
-      count.textContent = 'Filtrado: ' + shown + ' de ' + rows.length + ' filas';
+      hiddenAi.hidden = !hideAi;
+      count.textContent = 'Filtrado: ' + shown + ' de ' + (rows.length - (hideAi ? ofAi : 0)) +
+        ' filas';
       wrap.scrollTop = 0;
       fitTenRows();
       if (open) open.place();
@@ -223,9 +240,20 @@ SCRIPT = """<script>
       th.append(button);
     });
     wrap.addEventListener('scroll', function () { if (open) open.place(); });
+    tables.push(apply);
+    apply();
   }
 
   document.querySelectorAll('.tablewrap').forEach(setUp);
+  boxes.forEach(function (box) {
+    box.closest('.hide-ai').hidden = false;
+    box.addEventListener('change', function () {
+      close();
+      hideAi = box.checked;
+      boxes.forEach(function (other) { other.checked = hideAi; });
+      tables.forEach(function (apply) { apply(); });
+    });
+  });
   fitTenRows();
   window.addEventListener('resize', function () { fitTenRows(); if (open) open.place(); });
   document.querySelectorAll('details.level').forEach(function (level) {

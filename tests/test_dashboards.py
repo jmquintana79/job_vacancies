@@ -206,6 +206,20 @@ def test_ads_of_both_areas_close_the_page(tmp_path: Path) -> None:
     assert "<th>Nivel</th>" in last
 
 
+def test_ai_training_ads_are_tagged_and_can_be_hidden(tmp_path: Path) -> None:
+    ads = _jooble().assign(query_location="Comunidad de Madrid")
+    ads.loc[0, ["query_location", "location", "snippet", "company"]] = [
+        "España", "Sevilla", "100% remoto", "Alignerr",
+    ]  # fmt: skip
+    page = dashboards.build_jooble_dashboard(ads, tmp_path / "j.html").read_text("utf-8")
+    assert page.count("<tr class='ai'>") == 1  # listed, not removed
+    assert "<td data-v='Alignerr'>Alignerr <span class='tag'>Entrenar IA</span></td>" in page
+    assert page.count("<label class='hide-ai' hidden><input type='checkbox' checked") == 1
+    assert "<label class='hide-ai'" not in dashboards.build_jooble_dashboard(
+        _jooble(), tmp_path / "k.html"
+    ).read_text("utf-8")
+
+
 def test_area_without_ads(tmp_path: Path) -> None:
     page = dashboards.build_jooble_dashboard(_jooble(), tmp_path / "j.html").read_text("utf-8")
     assert page.count("Todavía no hay ofertas de Madrid de esta área") == 2

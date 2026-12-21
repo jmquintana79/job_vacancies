@@ -77,6 +77,11 @@ Se genera con `invoke collect.daily`, con todas las ofertas guardadas. Los boton
   casillas y buscador. Los filtros de varias columnas se combinan, afectan solo a su tabla (no a
   las gráficas) y se pierden al recargar la página. Una oferta con varias skills aparece si tiene
   alguna de las marcadas; el salario se filtra por banda.
+- **Ofertas de entrenar IA**: las de las empresas de
+  [`reference/ai_training.csv`](reference/ai_training.csv), que buscan expertos para entrenar y
+  evaluar modelos, llevan la etiqueta «Entrenar IA» y salen ocultas al abrir la página. Casi todas
+  son encargos sueltos en remoto. La casilla sobre las tablas las muestra en todas a la vez. Para
+  añadir una empresa, escríbela en ese CSV con el mismo nombre que en `companies.csv`.
 - **Leyenda** con la taxonomía usada para clasificar las ofertas.
 - **Ofertas de ciberseguridad relacionadas con datos**: al final de la página y siempre a la vista, sea
   cual sea el área elegida, todas las del grupo conjunto en una sola tabla, sin las junior.
@@ -413,6 +418,7 @@ invoke dev.test --slow      # incluye las descargas reales
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 0.10.3 | 2026-12-21 | Etiqueta «Entrenar IA» y casilla para ocultar esas ofertas en las tablas (`reference/ai_training.csv`) |
 | 0.10.2 | 2026-12-21 | Sector para 442 empresas que no lo tenían y unión de 28 nombres repetidos |
 | 0.10.1 | 2026-12-21 | Tabla con las ofertas de ciberseguridad relacionadas con datos al final del dashboard de ofertas |
 | 0.10.0 | 2026-12-21 | Área de ciberseguridad (rol, búsqueda en Jooble y skills propias) y grupo de puestos que la juntan con datos e IA, separados de datos e IA en los dashboards |
