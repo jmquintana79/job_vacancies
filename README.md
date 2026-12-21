@@ -1,7 +1,7 @@
 # Job Vacancies
 
 Recopilación y análisis de vacantes de empleo en Madrid, actuales e históricas, para seguir el
-mercado de datos (data science, data engineering, analytics) y apoyar una búsqueda de puestos
+mercado de datos (data science, data engineering, analytics) y de ciberseguridad, y apoyar una búsqueda de puestos
 senior, lead y principal.
 
 El proyecto combina dos tipos de datos:
@@ -9,7 +9,7 @@ El proyecto combina dos tipos de datos:
 - **Histórico agregado** (Indeed Hiring Lab, Eurostat, INE): cuánta demanda hay, en qué sectores y
   regiones, y cómo evoluciona y varía a lo largo del año. No dice qué puestos ni qué salarios.
 - **Ofertas una a una** (Jooble): título, empresa, salario, modalidad y skills de las ofertas de
-  datos de la Comunidad de Madrid. No existe en abierto un histórico así, de modo que el proyecto
+  datos y de ciberseguridad de la Comunidad de Madrid. No existe en abierto un histórico así, de modo que el proyecto
   lo construye a partir de la primera descarga.
 
 ## Inicio rápido
@@ -46,9 +46,11 @@ Se genera con `invoke collect.history`. Está organizado por fuente:
 
 Se versiona en el repositorio.
 
-### `ofertas_jooble.html`: tus ofertas de datos en la Comunidad de Madrid
+### `ofertas_jooble.html`: tus ofertas de datos y ciberseguridad en la Comunidad de Madrid
 
-Se genera con `invoke collect.daily`, con todas las ofertas guardadas:
+Se genera con `invoke collect.daily`, con todas las ofertas guardadas. Los botones de arriba cambian de
+área: datos e IA, ciberseguridad o las dos a la vez (ver
+[Áreas](#áreas-datos-e-ia-ciberseguridad-y-las-dos-a-la-vez)). Cada una tiene sus gráficas y sus tablas:
 
 - **Perfil**: ofertas por rol, modalidad y skills más pedidas.
 - **Cruces principales**: rol vs skills, seniority vs skills, skills vs salario y modalidad vs
@@ -63,12 +65,12 @@ Se genera con `invoke collect.daily`, con todas las ofertas guardadas:
   salarios el grupo sale en gris y con los puntos huecos («muestra baja»); con menos de 3 solo se
   ven los puntos, y en la de skills no aparece. No se usan los salarios en otra moneda.
 - **Fecha de publicación**: ofertas por mes.
-- **Sectores** y **Empresas**: tablas ordenadas por número de ofertas de ciencia de datos, IA
-  y análisis (roles data scientist, ML/AI engineer y data analyst) de cualquier nivel, desglosadas por nivel, incluido
+- **Sectores** y **Empresas**: tablas ordenadas por número de ofertas del área (en datos e IA, las de
+  los roles data scientist, ML/AI engineer y data analyst) de cualquier nivel, desglosadas por nivel, incluido
   «Desconocido». Se ven las 10 primeras filas y el resto con scroll (ver
   [Sector de las empresas](#sector-de-las-empresas)). Encima de la tabla de sectores, una gráfica
   de barras con las ofertas de cada uno (sin las de empresas sin clasificar).
-- **Ofertas por nivel**: todas las ofertas de esos roles menos las junior, una tabla plegable por nivel
+- **Ofertas por nivel**: todas las ofertas del área menos las junior, una tabla plegable por nivel
   (principal, lead, senior, medio y desconocido), con enlace, empresa, sector,
   ubicación (Madrid o remoto de España), rol, skills y salario. Se ven las 10 más recientes de cada nivel y el resto con scroll.
 - **Filtros**: el ▾ de cada cabecera de esas tablas abre la lista de valores de la columna, con
@@ -89,14 +91,14 @@ Se actualiza solo al marcar o desmarcar una empresa y con `collect.daily` (ver
 [Empresas favoritas](#empresas-favoritas)). Todas las gráficas tienen una fila por empresa, así que
 se leen igual con dos favoritas que con veinte:
 
-- **Comparación**: vacantes, las de los últimos 30 días, y porcentaje de tus roles, de senior o más y
+- **Comparación**: vacantes, las de los últimos 30 días, y porcentaje de datos e IA, de ciberseguridad, de senior o más y
   de remoto o híbrido, con el salario mediano.
 - **Cuándo contratan**: vacantes por mes del año (media de los años completos) y por año. Debajo, la
   estacionalidad de todo el mercado (Indeed en España, INE en Madrid) como referencia.
-- **Puestos y niveles**: cómo se reparten las vacantes de tus roles en cada empresa (el porcentaje es
+- **Puestos y niveles**: cómo se reparten las vacantes de cada área en cada empresa (el porcentaje es
   sobre esas vacantes, no sobre el total).
 - **Skills** y **salarios** de cada empresa, con vacantes de cualquier puesto.
-- **Ofertas** de tus roles, sin las junior, de la más reciente a la más antigua.
+- **Ofertas** de cada área, en tablas separadas y sin las junior, de la más reciente a la más antigua.
 
 **No se versiona** (está en `.gitignore`): es privado.
 
@@ -107,7 +109,7 @@ se leen igual con dos favoritas que con veinte:
 | [Indeed Hiring Lab](https://github.com/hiring-lab/job_postings_tracker) | Índice diario de ofertas publicadas (1-feb-2020 = 100), total y nuevas | España (sin sectores) | Valor diario; el fichero se actualiza cada semana | No |
 | [Eurostat `jvs_q_nace2`](https://ec.europa.eu/eurostat/databrowser/view/jvs_q_nace2/default/table) | Vacantes, puestos ocupados y tasa de vacantes por sector NACE, desde 2001 | España | Trimestral; para España va con retraso (último dato 2025-T4 en dic-2026) | No |
 | [INE ETCL](https://www.ine.es/dyngs/INEbase/operacion.htm?c=Estadistica_C&cid=1254736045053&menu=resultados&idp=1254735976596) | Vacantes por comunidad autónoma (tabla 6064) y por sector (6048), desde 2013-T3 | Comunidades y España | Trimestral, unos 2,5 meses después del cierre del trimestre | No |
-| [Jooble API](https://jooble.org/api/about) | Ofertas una a una: título, empresa, ubicación, fecha, salario (si lo hay), tipo de jornada, portal de origen, enlace y extracto de ~270 caracteres | Comunidad de Madrid, búsqueda "data scientist", y remotas del resto de España | Cuando se lance `collect.daily` (incremental) | Sí: gratis, 100 peticiones/día, una clave por país |
+| [Jooble API](https://jooble.org/api/about) | Ofertas una a una: título, empresa, ubicación, fecha, salario (si lo hay), tipo de jornada, portal de origen, enlace y extracto de ~270 caracteres | Comunidad de Madrid, búsquedas "data scientist" y "ciberseguridad", y remotas del resto de España | Cuando se lance `collect.daily` (incremental) | Sí: gratis, 100 peticiones/día, una clave por país |
 
 Notas:
 
@@ -129,16 +131,33 @@ ellos.
 
 | Columna | Valores | De dónde sale |
 | --- | --- | --- |
-| `role` | data scientist, ML/AI engineer, data engineer, data architect, BI, data analyst, business analyst, gestión de proyectos, otros | Título; el extracto solo corrige los títulos que engañan («Agile Delivery Leader - Data & Analytics» es un Scrum Master) |
+| `role` | data scientist, ML/AI engineer, data engineer, data architect, BI, ciberseguridad, data analyst, business analyst, gestión de proyectos, otros | Título; el extracto solo corrige los títulos que engañan («Agile Delivery Leader - Data & Analytics» es un Scrum Master) |
+| `cyber_data` | Sí o no: el puesto junta ciberseguridad y datos o IA | Título; el extracto solo cuenta si describe el trabajo, no si enumera los servicios de la empresa |
 | `seniority` | principal, lead, senior, medio, junior, sin dato | Título; si no lo dice, extracto (solo senior, medio y junior junto al nombre del puesto) |
 | `work_mode` | híbrido, remoto, presencial, sin dato | Título y extracto |
-| `skills` | Lista de skills de `reference/skills.csv`, por familia: lenguajes, ML / IA, ingeniería de datos, cloud, BI, MLOps, idiomas y dominio (el tema del trabajo, como ciberseguridad) | Título y extracto |
+| `skills` | Lista de skills de `reference/skills.csv`, por familia: lenguajes, ML / IA, ingeniería de datos, cloud, BI, MLOps, ciberseguridad, idiomas y dominio (el tema del trabajo, como ciberseguridad) | Título y extracto |
 | `experience_years`, `experience_band` | Años mínimos pedidos; 0-2, 3-5, 6+ años | Título y extracto |
 | `salary_annual`, `salary_band` | Bruto anual en € (punto medio del rango; el mensual ×12); <30k, 30-40k, 40-50k, 50-60k, 60-80k, >80k | Campo de salario |
 
 "Sin dato" significa que el título y el extracto no lo mencionan, no que la oferta no lo tenga:
 el extracto es un trozo de la descripción. Las columnas se calculan al analizar, no al descargar,
 así que un cambio en los diccionarios se aplica a todas las ofertas ya guardadas.
+
+### Áreas: datos e IA, ciberseguridad y las dos a la vez
+
+El dashboard de ofertas y el de favoritas estudian cada área por separado
+([`areas.py`](src/job_vacancies/areas.py)), porque son mercados distintos y sumarlos los falsearía:
+
+- **Datos e IA**: las ofertas de las búsquedas de "data scientist". Los rankings y las listas son de
+  los roles data scientist, ML/AI engineer y data analyst.
+- **Ciberseguridad**: los puestos con ese rol en cualquier empresa (analista SOC, consultoría GRC,
+  pentesting, security engineer, gestión de identidades...). No entran la seguridad física, la
+  prevención de riesgos ni las ventas. La búsqueda trae también otros puestos, que se guardan pero no
+  cuentan en ninguna gráfica.
+- **Ciberseguridad + datos**: los puestos que juntan los dos mundos (`cyber_data`), como «Data Scientist
+  - Cyber Risk» o «AI Security Engineer». También cuentan en el área de su rol.
+
+En las gráficas de las dos últimas no se cuenta la skill «Ciberseguridad», que es el área misma.
 
 ### Añadir skills
 
@@ -266,14 +285,14 @@ invoke dev.all                    # formato, lint, mypy y tests (antes de cada c
 
 Cada ejecución pide solo las ofertas publicadas desde el último snapshot (filtro
 `datecreatedfrom`, con un día de solape), descarta las ya guardadas por `id`, se queda con las
-1.500 más recientes y las añade al snapshot del día (`data/raw/jooble/ads/date=YYYY-MM-DD/`). No
+1.500 más recientes de cada búsqueda (datos y ciberseguridad) y las añade al snapshot del día (`data/raw/jooble/ads/date=YYYY-MM-DD/`). No
 hace falta lanzarla todos los días: si pasan varios, recoge todo lo publicado desde entonces. Los
 snapshots se leen juntos con `job_vacancies.storage.load_snapshots`.
 
 ### Ofertas remotas del resto de España
 
-Después de Madrid, `collect.daily` busca "data scientist remoto" y "data scientist remote" en toda
-España (10 peticiones como máximo) y guarda solo las ofertas de fuera de Madrid que se puedan hacer
+Después de Madrid, `collect.daily` busca "data scientist" y "ciberseguridad" con "remoto" y "remote" en
+toda España (16 peticiones como máximo) y guarda solo las ofertas de fuera de Madrid que se puedan hacer
 en remoto. Jooble no tiene un filtro para eso, así que se deduce del título, el extracto y la
 ubicación con las reglas de [`remote.py`](src/job_vacancies/remote.py):
 
@@ -392,6 +411,7 @@ invoke dev.test --slow      # incluye las descargas reales
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 0.10.0 | 2026-12-21 | Área de ciberseguridad (rol, búsqueda en Jooble y skills propias) y grupo de puestos que la juntan con datos e IA, separados de datos e IA en los dashboards |
 | 0.9.5 | 2026-12-21 | Sector nuevo «Ciberseguridad», separado de «Seguridad», que queda solo para la física |
 | 0.9.4 | 2026-12-21 | Sector nuevo «Seguridad» (alarmas, vigilancia y transporte de fondos), que antes caía en «Otros» o en «Seguros»; el resto de empresas de «Otros» pasa a un sector concreto cuando lo tiene |
 | 0.9.3 | 2026-12-21 | Las ofertas sin nombre de empresa dejan de salir en los dashboards, y se puede descartar una oferta concreta en `reference/excluded_ads.csv` |

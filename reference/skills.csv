@@ -25,5 +25,23 @@ tableau,,BI
 docker,,MLOps
 kubernetes,k8s,MLOps
 mlops,llmops,MLOps
+AppSec / DevSecOps,appsec | application security | seguridad de aplicaciones | devsecops | owasp | sast | dast,Ciberseguridad
+"certificaciones (CISSP, CISM...)",cissp | cism | cisa | ceh | oscp,Ciberseguridad
+criptografía,cryptograph* | criptográfic* | pki | encryption | cifrado,Ciberseguridad
+EDR / XDR,edr | xdr | mxdr | crowdstrike | microsoft defender,Ciberseguridad
+ENS,esquema nacional de seguridad,Ciberseguridad
+gestión de vulnerabilidades,vulnerability management | vulnerabilidad* | vulnerabilit* | qualys | tenable | nessus,Ciberseguridad
+GRC,"governance, risk | gobierno, riesgo",Ciberseguridad
+IAM,identity and access | identity & access | gestión de identidades | identidades y accesos | cyberark | sailpoint | okta | entra id,Ciberseguridad
+ISO 27001,27001 | isms | sgsi,Ciberseguridad
+NIS2 / DORA,nis2 | nis 2 | dora,Ciberseguridad
+NIST,,Ciberseguridad
+pentesting,pentest* | penetration test* | red team | hacking ético | ethical hacking | test de intrusión,Ciberseguridad
+respuesta a incidentes,incident response | incident handling | respuesta ante incidentes | dfir | forense digital | digital forensics,Ciberseguridad
+seguridad cloud,cloud security | seguridad en la nube | seguridad en cloud,Ciberseguridad
+seguridad de red,network security | seguridad perimetral | firewall* | palo alto | fortinet | waf | ids/ips,Ciberseguridad
+SIEM / SOC,siem | soc | splunk | qradar | microsoft sentinel | azure sentinel | soar,Ciberseguridad
+threat intelligence,threat intel | inteligencia de amenazas | threat hunting | mitre,Ciberseguridad
+zero trust,,Ciberseguridad
 inglés,english,Idiomas
 Ciberseguridad,cyber | cybersecurity | cyber risk | ciberriesgo | ciberdefensa,Dominio

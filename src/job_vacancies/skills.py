@@ -31,6 +31,7 @@ FAMILIES = (
     "Cloud",
     "BI",
     "MLOps",
+    "Ciberseguridad",
     "Idiomas",
     "Dominio",
 )

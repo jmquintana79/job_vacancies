@@ -93,6 +93,7 @@ def test_month_profile_is_the_mean_of_the_complete_years() -> None:
     [
         ("Internal Audit Analyst", "", enrichment.OTHER_ROLE),
         ("Internal Audit Analyst", "SQL y Power BI", "data analyst"),
+        ("Analyste Qualité Aéronautique", "", enrichment.OTHER_ROLE),
         ("Analista de datos", "", "data analyst"),
         ("Software Architect", "", enrichment.OTHER_ROLE),
         ("Arquitecto de datos", "", "data architect"),
@@ -162,7 +163,7 @@ def test_roles_and_levels_are_shares_of_the_target_vacancies(
         ads: pd.DataFrame, names: list[str], column: str, values: list[str]
     ) -> tuple[pd.DataFrame, pd.DataFrame]:
         share, counts = original(ads, names, column, values)
-        used[column] = share.copy()  # the chart renames the rows of the one it gets
+        used.setdefault(column, share.copy())  # the chart renames the rows of the one it gets
         return share, counts
 
     monkeypatch.setattr(analysis, "share_by_company", _record)
@@ -181,3 +182,19 @@ def test_roles_and_levels_are_shares_of_the_target_vacancies(
         "data analyst": 50,
     }
     assert used["seniority"].loc["ACME", ["senior", enrichment.NOT_STATED]].tolist() == [50, 50]
+
+
+def test_page_separates_the_areas(tmp_path: Path) -> None:
+    rows: list[tuple[str, str, str | None]] = [
+        ("ACME", "Data Analyst", "2027-01-05"),
+        ("ACME", "Pentester", "2027-01-05"),
+        ("ACME", "AI Security Engineer", "2027-01-05"),
+        ("ACME", "Driver", "2027-01-05"),
+    ]
+    names = {"ACME": ["ACME"]}
+    ads = page.favorite_ads(_ads(rows), pd.DataFrame(), names)
+    summary = analysis.company_summary(ads, ["ACME"], TODAY).loc["ACME"]
+    assert summary[["ads", "data", "cyber", "both"]].tolist() == [4, 1, 2, 1]
+    text = page.build_page(ads, names, tmp_path / "f.html", today=TODAY).read_text("utf-8")
+    assert "Ciberseguridad <span>2 ofertas" in text
+    assert "Ciberseguridad + datos <span>1 ofertas" in text

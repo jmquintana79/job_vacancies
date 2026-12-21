@@ -111,7 +111,7 @@ def test_jooble_dashboard_with_sectors(tmp_path: Path) -> None:
     page = dashboards.build_jooble_dashboard(
         ads, tmp_path / "j.html", company_table=companies.load(path)
     ).read_text("utf-8")
-    assert "id='sectores'" in page
+    assert "id='datos-sectores'" in page
     assert "<th>Sector</th>" in page
     assert "Sector vs salario" in page
     assert "Ofertas por sector de la empresa" in page
@@ -166,3 +166,35 @@ def test_jooble_junior_ads_are_not_listed(tmp_path: Path) -> None:
     page = dashboards.build_jooble_dashboard(ads, tmp_path / "j.html").read_text("utf-8")
     assert f"<summary>{dashboards.SENIORITY_NAMES['junior']} " not in page
     assert ">Junior Data Scientist</a>" not in page
+
+
+def _with_cyber() -> pd.DataFrame:
+    ads = _jooble()
+    ads.loc[0:4, "title"] = [
+        "Senior SOC Analyst", "Pentester", "Data Scientist - Cyber Risk", "Arquitecto de obra",
+        "Data Analyst",
+    ]  # fmt: skip
+    ads.loc[0:4, ["company", "snippet"]] = ["Cyber SL", "SIEM y Python"]
+    return ads.assign(query_keywords=["ciberseguridad"] * 5 + ["data scientist"] * 7)
+
+
+def test_areas_are_studied_apart(tmp_path: Path) -> None:
+    page = dashboards.build_jooble_dashboard(_with_cyber(), tmp_path / "j.html").read_text("utf-8")
+    parts = dict(re.findall(r"<section class='area' id='(\w+)'>(.*?)</section>", page, re.S))
+    assert list(parts) == ["datos", "ciber", "ambas"]
+    listed = {
+        key: set(re.findall(r"rel='noopener'>(.+?)</a>", part)) for key, part in parts.items()
+    }
+    assert listed["ciber"] == {"Senior SOC Analyst", "Pentester"}
+    assert listed["ambas"] == {"Data Scientist - Cyber Risk"}
+    assert "Data Scientist - Cyber Risk" in listed["datos"]
+    assert "Data Analyst" in listed["datos"]  # found by the other search
+    assert "Pentester" not in parts["datos"]
+    # The noise of the search of cybersecurity counts nowhere: 7 of data, 1 of both, 1 analyst
+    assert "9 ofertas de datos guardadas de Madrid" in parts["datos"]
+    assert "Rol vs salario" in parts["datos"] and "Nivel vs salario" in parts["ciber"]
+
+
+def test_area_without_ads(tmp_path: Path) -> None:
+    page = dashboards.build_jooble_dashboard(_jooble(), tmp_path / "j.html").read_text("utf-8")
+    assert page.count("Todavía no hay ofertas de Madrid de esta área") == 2

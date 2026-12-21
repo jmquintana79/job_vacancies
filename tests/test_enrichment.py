@@ -180,3 +180,53 @@ def test_data_analyst_leaves_out_other_analysts(title: str, role: str) -> None:
 def test_team_names_do_not_decide_the_role(title: str, snippet: str, role: str) -> None:
     ads = pd.DataFrame({"title": [title], "snippet": [snippet], "salary": [None]})
     assert e.enrich(ads)["role"].iloc[0] == role
+
+
+@pytest.mark.parametrize(
+    ("title", "role"),
+    [
+        ("Analista SOC N2", "ciberseguridad"),
+        ("Consultor/a GRC", "ciberseguridad"),
+        ("Senior Security Architect", "ciberseguridad"),
+        ("Cybersecurity Analyst", "ciberseguridad"),
+        ("Ingeniero/a de Seguridad IAM", "ciberseguridad"),
+        ("Tech_Security Manager", "ciberseguridad"),
+        ("Microsoft Purview Security & Data Protection Engineer", "ciberseguridad"),
+        ("Técnico/a ciberdefensa activa", "ciberseguridad"),
+        ("Senior Data Scientist - Cyber Risk Analytics", "data scientist"),
+        ("Data Engineer para ciberdefensa", "data engineer"),
+        ("Project Manager - Ciberseguridad", "gestión de proyectos"),
+        ("Java Backend Engineer (Cyber Defense)", "otros"),
+        ("Cybersecurity Sales Engineer", "otros"),
+        ("Vigilante de Seguridad", "otros"),
+        ("Técnico PRL - Seguridad y Salud", "otros"),
+        ("Ingeniero/a de seguridad industrial", "otros"),
+        ("Ingeniero/a Hardware digital, FPGA y SoC", "otros"),
+        ("Space Security Engineer", "otros"),
+    ],
+)
+def test_cybersecurity_role(title: str, role: str) -> None:
+    ads = pd.DataFrame({"title": [title], "snippet": [""], "salary": [None]})
+    assert e.enrich(ads)["role"].iloc[0] == role
+
+
+@pytest.mark.parametrize(
+    ("title", "snippet", "both"),
+    [
+        ("Senior Data Scientist: Cyber Risk Analytics", "", True),
+        ("AI Security Engineer", "", True),
+        ("Data Engineer para ciberdefensa", "", True),
+        ("Senior MLOps Engineer", "join our threat management team in the CISO domain", True),
+        ("Penetration Tester", "tests of machine learning systems", True),
+        ("Data Scientist", "", False),
+        ("Pentester", "", False),
+        # The services of the company, not the job
+        ("Data Scientist", "soluciones de cloud, ciberseguridad, big data e IA", False),
+        ("Pentester", "soluciones de cloud, ciberseguridad, big data e IA", False),
+        ("Security Compliance Specialist: AI Evaluation", "", False),
+        ("Driver", "machine learning and malware", False),
+    ],
+)
+def test_jobs_that_join_cybersecurity_and_data(title: str, snippet: str, both: bool) -> None:
+    ads = pd.DataFrame({"title": [title], "snippet": [snippet], "salary": [None]})
+    assert e.enrich(ads)["cyber_data"].iloc[0] == both

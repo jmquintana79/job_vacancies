@@ -51,7 +51,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     daily = commands.add_parser("daily", help="Download the new Jooble ads (incremental).")
     daily.add_argument("--location", default="Comunidad de Madrid", help="Jooble location.")
-    daily.add_argument("--queries", nargs="+", default=["data scientist"], help="Keyword searches.")
+    daily.add_argument("--queries", nargs="+", default=None, help="Keyword searches.")
     daily.add_argument("--max-ads", type=int, default=1500, help="Most recent ads kept.")
     daily.add_argument(
         "--full", action="store_true", help="Search every ad, not only since the last run."
@@ -143,7 +143,7 @@ def _daily(args: argparse.Namespace) -> None:
     try:
         path = jooble.collect_daily(
             location=args.location,
-            queries=tuple(args.queries),
+            queries=tuple(args.queries or jooble.DEFAULT_QUERIES),
             max_ads=args.max_ads,
             full=args.full,
             force=args.force,

@@ -35,6 +35,14 @@ def test_parse_ads() -> None:
     assert row["updated"] == pd.Timestamp("2026-12-14")
 
 
+def test_parse_ads_with_and_without_time_zone() -> None:
+    dates = ["2026-12-14T00:00:00.0000000", "2026-11-05T08:07:29.0309814+00:00", None, "?"]
+    df = jooble.parse_ads([{**_ad(i), "updated": value} for i, value in enumerate(dates)])
+    assert df["updated"].dt.tz is None
+    assert df["updated"].dt.date.tolist()[:2] == [date(2026, 12, 14), date(2026, 11, 5)]
+    assert df["updated"].isna().tolist() == [False, False, True, True]
+
+
 class FakeApi:
     """Answer the search requests from a fixed list of ads, paged like the real API."""
 
@@ -54,7 +62,7 @@ class FakeApi:
 
 def _run(api: FakeApi, folder: Path, day: date, hour: int = 9, **kwargs: Any) -> Path | None:
     """Run collect_daily with the fake API at a given time of the day."""
-    kwargs = {"include_remote": False, **kwargs}
+    kwargs = {"include_remote": False, "queries": ("data scientist",), **kwargs}
     return jooble.collect_daily(
         day=day, folder=folder, now=datetime.combine(day, time(hour)), **kwargs
     )
@@ -200,3 +208,30 @@ def test_collect_daily_drops_jobs_paid_by_hour(
     path = _run(FakeApi([]), tmp_path, date(2026, 12, 14))
     assert path is not None
     assert sorted(pd.read_parquet(path)["id"]) == ["2", "3"]
+
+
+def test_each_field_has_its_own_start_and_limit(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data = FakeApi([_ad(i, "2026-12-10T00:00:00") for i in range(5)])
+    cyber = FakeApi([_ad(100 + i, "2026-12-01T00:00:00") for i in range(5)])
+
+    def post(body: dict[str, Any]) -> dict[str, Any]:
+        return (cyber if body["keywords"] == jooble.CYBER_QUERY else data)(body)
+
+    monkeypatch.setattr(jooble, "_post", post)
+    both = jooble.DEFAULT_QUERIES
+    _run(data, tmp_path, date(2026, 12, 10))
+    # The first search of cybersecurity has no date limit, although there are ads of data saved
+    path = _run(data, tmp_path, date(2026, 12, 12), max_ads=3, queries=both)
+    assert path is not None
+    assert "datecreatedfrom" in data.bodies[-1]
+    assert "datecreatedfrom" not in cyber.bodies[0]
+    assert len(pd.read_parquet(path)) == 3
+    _run(data, tmp_path, date(2026, 12, 14), queries=both)
+    assert cyber.bodies[-1]["datecreatedfrom"] == "2026-12-11"
+
+
+def test_a_full_run_fits_in_the_limit() -> None:
+    madrid = len(jooble.DEFAULT_QUERIES) * jooble.MAX_ADS // jooble.PAGE_SIZE
+    assert madrid + sum(n for _, n in jooble.REMOTE_QUERIES) <= jooble.MAX_DAILY_REQUESTS

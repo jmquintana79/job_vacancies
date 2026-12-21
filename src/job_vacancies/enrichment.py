@@ -23,6 +23,8 @@ NOT_STATED = "sin dato"
 # Role of the titles that match no role of the dictionary
 OTHER_ROLE = "otros"
 
+CYBER_ROLE = "ciberseguridad"
+
 
 @dataclass(frozen=True)
 class Term:
@@ -45,6 +47,41 @@ _DATA_ANALYST = r"\b(data analyst|analistas? de datos)"
 _MANAGEMENT = (
     r"scrum master|\bagile (delivery|coach|lead)|delivery (lead|leader|manager)|product owner"
     r"|\bpmo\b|(project|program(me)?|portfolio|product) manager|(jef[ea]|gestora?) de proyectos?"
+)
+
+# Physical security, safety at work and the sales of security products are other jobs
+_NOT_CYBER = (
+    r"vigilan|seguridad (y salud|vial|industrial|alimentaria|operacional|funcional|privada|social"
+    r"|electronica|ferroviaria)"
+    r"|\b(prl|hse|safety|space security|social security|security guard|business security)\b"
+    r"|\b(sales|ventas|comercial|account (executive|manager)|business (development|developer|growth)"
+    r"|growth|recruiter|preventa)\b"
+)
+_CYBER = (
+    r"ciber(?!defen[sc]a)|\bcyber(?!\s?(defen[cs]e|monday|\d))|cyberark|sailpoint"
+    r"|\b(information|it|network|cloud|applications?|app|product|data|offensive|digital|endpoint"
+    r"|isms|ot|ai|telecom|enterprise|infrastructure|sap) security\b|\bhead of security\b"
+    r"|\bsecurity (engineer|architect|analyst|consultant|specialist|researcher|operations"
+    r"|incident|automation|compliance|governance|risk|solutions|software|testing|tester|lead"
+    r"|detection|infrastructure|assurance|manager|support|focus)|engineer \(security\)"
+    r"|\bseguridad (it|ti|informatica|perimetral|ofensiva|cloud|logica|aplicativa|ot|iam|grc|tic"
+    r"|waf|microsoft|de (la informacion|(las )?aplicaciones|redes|datos)|del dato"
+    r"|en (la )?(nube|cloud))\b"
+    r"|\b(redes|sistemas) y seguridad\b|\bseguridad y redes\b|\banalistas? de seguridad\b"
+    r"|\barquitect(o|a|o/a|ura) (senior |global )?(de )?seguridad\b"
+    r"|\bingenier(o|a|o/a) (senior )?(de )?seguridad\b(?! de sistemas)"
+    r"|\b(grc|iam|iga|pam|pki|siem|soar|edr|ciso|dlp|dfir|appsec|secops|devsecops|pentest\w*)\b"
+    r"|\bsoc\b(?!.{0,25}(design|verification|fpga|hardware))(?<!fpga y soc)(?<!asic/soc)"
+    r"|penetration test|red ?team|blue ?team|ethical hack|hacking etico|threat (intel|hunt|protect"
+    r"|detect|exposure|analy)|vulnerab|incident respon|malware|zero trust|informatic[oa] forense"
+    r"|digital forensic|firewall|identity (and|&) access|gestion de identidades"
+    r"|identidades y accesos|data protection engineer|encryption"
+)
+_ANY_CYBER_DEFENSE = r"\b(cyber\s?defen[cs]e|ciberdefen[sc]a)\b"
+# In a defense company, cyber defense is often the client of a programmer, not the job
+_CYBER_DEFENSE = (
+    r"(?!.*\b(java|backend|devops|full.?stack|ux|ui|v&v|mbse|programador|developer|datos)\b)"
+    rf".*{_ANY_CYBER_DEFENSE}"
 )
 
 # Checked in this order: the first match wins ("ML engineer" before "engineer")
@@ -70,9 +107,18 @@ ROLES: tuple[Term, ...] = (
     ),
     Term(
         "data engineer",
-        r"data .{0,25}engineer|data engineer|ingenier.{0,20}datos|big data|\betl\b|"
+        # Not "Data Protection Engineer", a job of cybersecurity
+        r"data (?!security|protection|loss|privacy).{0,25}engineer|data engineer|ingenier.{0,20}datos|big data|\betl\b|"
         r"data (platform|pipeline)",
         "data engineer, ingeniero/a de datos, big data, ETL",
+    ),
+    Term(
+        # After the data jobs ("Data Scientist - Cyber Risk") and before the architects and the
+        # analysts, which can be of anything
+        CYBER_ROLE,
+        rf"^(?!.*({_NOT_CYBER}))(?!.*{_DATA_ANALYST})(.*({_CYBER})|{_CYBER_DEFENSE})",
+        "analista SOC, consultor/a GRC, pentester, security engineer / architect, CISO, IAM (no: "
+        "seguridad física, prevención de riesgos ni ventas)",
     ),
     Term(
         "data architect",
@@ -117,7 +163,7 @@ _DATA_SNIPPET = re.compile(
 )
 
 # Other jobs in a title that has "analytics" but no analyst: there it is the name of the team
-_ANALYST = re.compile(r"\banalysts?\b|\banalistas?\b")
+_ANALYST = re.compile(r"\banalyst(e|s|es)?\b|\banalistas?\b")
 _ANALYTICS_JOB = re.compile(r"data analytics|analytics (specialist|consultant|expert|intern\w*)")
 _OTHER_JOB = re.compile(
     r"\b(engineer(ing)?|developer|architect|lead|leader|head|manager|director|planning|programme)\b"
@@ -128,6 +174,50 @@ _WANTED = re.compile(
     r"\b(seek\w*|busca\w*|looking for|opportunity for)\b[^.]{0,60}?"
     rf"(?:(?P<management>{_MANAGEMENT})|(?P<business>business analyst))"
 )
+
+# %% CYBERSECURITY AND DATA SCIENCE
+
+# Jobs that join both worlds. Nearly all of them say it in the title: in the snippets, both words
+# are mostly in the list of services of the company ("ciberseguridad, cloud, big data, IA"), so
+# there only the expressions that describe the work count
+_DATA_WORK = re.compile(
+    r"data scien|cientific[oa]s?(/a)? de datos|ciencia de datos|machine learning|deep learning"
+    r"|\b(ml|mlops|ai|ia|genai|agentic|llms?)\b|inteligencia artificial|artificial intelligence"
+    r"|\bdata (platform|pipelines?|analy\w+|engineer\w*)|big data|\b(analista|analitica|ingenier\w+"
+    r"(/a)?) de datos"
+)
+_CYBER_WORK = re.compile(rf"{_CYBER}|{_ANY_CYBER_DEFENSE}")
+_DATA_IN_SNIPPET = re.compile(
+    r"data scien|ciencia de datos|machine learning|deep learning|prompt injection"
+    r"|(seguridad|proteccion) de (los )?modelos de ia"
+)
+_CYBER_IN_SNIPPET = re.compile(
+    r"cyber (human )?risk|cyber ?threat|threat (management|detection|intelligence|hunting)"
+    r"|\bciso\b|ciberdefensa|cyber ?defen[cs]e|malware|ambito de la ciberseguridad"
+)
+_DATA_JOBS = ("data scientist", "ML/AI engineer", "data analyst", "data engineer")
+# Paid tests of AI models: the AI is the client, not the work
+_AI_TRAINING = re.compile(r"\bai (evaluation|trainer|training)\b")
+
+
+def joins_cyber_and_data(title: str, snippet: str, role: str) -> bool:
+    """Whether a job is of cybersecurity and of data science or AI at the same time.
+
+    Args:
+        title: Normalized title.
+        snippet: Normalized snippet.
+        role: Role of the ad (:func:`classify_role`).
+
+    Returns:
+        ``True`` if the title has both, or it has one and the snippet describes the other.
+    """
+    if re.search(_NOT_CYBER, title) or _AI_TRAINING.search(title):
+        return False
+    if _CYBER_WORK.search(title):
+        in_snippet = role == CYBER_ROLE and _DATA_IN_SNIPPET.search(snippet)
+        return bool(_DATA_WORK.search(title) or in_snippet)
+    return role in _DATA_JOBS and bool(_CYBER_IN_SNIPPET.search(snippet))
+
 
 # The most senior match wins: "Senior / Lead" is lead
 SENIORITIES: tuple[Term, ...] = (
@@ -380,13 +470,23 @@ def enrich(ads: pd.DataFrame) -> pd.DataFrame:
     Returns:
         A copy with ``role``, ``seniority``, ``work_mode``, ``skills`` (list),
         ``experience_years``, ``experience_band``, ``salary_min``, ``salary_max``,
-        ``salary_annual`` (middle of the range), ``salary_band`` and ``is_data_scientist``.
+        ``salary_annual`` (middle of the range), ``salary_band``, ``is_data_scientist`` and
+        ``cyber_data`` (:func:`joins_cyber_and_data`).
     """
     out = ads.copy()
-    titles = out["title"].fillna("").astype(str).map(normalize_text)
+    # Some companies write "TECH_Security Manager", which would hide the first word
+    titles = out["title"].fillna("").astype(str).map(lambda t: normalize_text(t.replace("_", " ")))
     snippets = out["snippet"].fillna("").astype(str).map(normalize_text)
     texts = titles + " " + snippets
     out["role"] = [classify_role(t, s) for t, s in zip(titles, snippets, strict=True)]
+    out["cyber_data"] = pd.Series(
+        [
+            joins_cyber_and_data(t, s, r)
+            for t, s, r in zip(titles, snippets, out["role"], strict=True)
+        ],
+        index=out.index,
+        dtype=bool,
+    )
     seniority = titles.map(lambda t: first_match(SENIORITIES, t))
     out["seniority"] = seniority.where(seniority != NOT_STATED, snippets.map(snippet_seniority))
     out["work_mode"] = texts.map(lambda t: first_match(WORK_MODES, t))

@@ -9,7 +9,7 @@ from datetime import date
 
 import pandas as pd
 
-from job_vacancies.enrichment import NOT_STATED
+from job_vacancies.enrichment import CYBER_ROLE, NOT_STATED
 from job_vacancies.text import normalize_text
 
 # Eurostat NACE Rev. 2 sections, with the Spanish labels shown in the dashboards
@@ -566,8 +566,9 @@ def company_summary(ads: pd.DataFrame, names: list[str], today: date) -> pd.Data
         today: Day of the analysis.
 
     Returns:
-        One row per company: ``ads``, ``last_30`` (published in the last 30 days), ``target``
-        (data science, AI and analysis), ``with_level`` and ``senior`` (senior or above),
+        One row per company: ``ads``, ``last_30`` (published in the last 30 days), ``data``
+        (data science, AI and analysis), ``cyber`` (cybersecurity), ``both`` (jobs that join the
+        two, also counted in their role), ``with_level`` and ``senior`` (senior or above),
         ``with_mode`` and ``remote`` (remote or hybrid), ``salaries`` and ``salary`` (median of
         the midpoints) and ``last`` (latest publication).
     """
@@ -578,7 +579,9 @@ def company_summary(ads: pd.DataFrame, names: list[str], today: date) -> pd.Data
             "company": ads["company"],
             "ads": True,
             "last_30": ads["updated"] >= since,
-            "target": ads["role"].isin(DATA_SCIENCE_ROLES),
+            "data": ads["role"].isin(DATA_SCIENCE_ROLES),
+            "cyber": ads["role"] == CYBER_ROLE,
+            "both": ads["cyber_data"],
             "with_level": level != NOT_STATED,
             "senior": level.isin(["senior", "lead", "principal"]),
             "with_mode": mode != NOT_STATED,

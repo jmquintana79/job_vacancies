@@ -14,7 +14,7 @@ import pandas as pd
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 
-from job_vacancies import analysis, companies, currency, enrichment, remote, skills
+from job_vacancies import analysis, areas, companies, currency, enrichment, remote, skills
 from job_vacancies import ads as saved_ads
 from job_vacancies.config import DASHBOARDS_DIR, source_dir
 from job_vacancies.visualization import table_filters
@@ -485,8 +485,14 @@ SENIORITY_NAMES = {
     "junior": "Junior",
     enrichment.NOT_STATED: "Desconocido",
 }
+# Below this number of ads in Madrid, the page warns that the area has little data
+LOW_AREA_ADS = 100
+
+# Skill that names the area of cybersecurity itself
+CYBER_SKILL = "Ciberseguridad"
+
 # The roles that are not about data go last, although the dictionary checks one of them first
-_OTHER_PROFILES = ["business analyst", "gestión de proyectos"]
+_OTHER_PROFILES = ["business analyst", "gestión de proyectos", enrichment.CYBER_ROLE]
 ROLE_ORDER = [
     *(term.name for term in enrichment.ROLES if term.name not in _OTHER_PROFILES),
     *_OTHER_PROFILES,
@@ -814,10 +820,8 @@ def _ads_table(ads: pd.DataFrame, with_level: bool = False) -> str:
     )
 
 
-def jooble_section(
-    ads: pd.DataFrame, company_table: pd.DataFrame | None = None
-) -> tuple[list[tuple[str, list[go.Figure]]], list[str], dict[str, str], go.Figure]:
-    """Charts by block, findings and table of the saved Jooble ads.
+def prepare_ads(ads: pd.DataFrame, company_table: pd.DataFrame | None = None) -> pd.DataFrame:
+    """Add to the saved ads every derived column that the charts need.
 
     Args:
         ads: Saved snapshots; the text columns are derived here (``enrichment.enrich``).
@@ -825,23 +829,48 @@ def jooble_section(
             names and add their sector; without it every sector is unclassified.
 
     Returns:
-        Blocks of (heading, charts), the key findings, the HTML tables by anchor (``sectores``,
-        ``empresas``: companies ranked by data science ads, and ``ofertas``: data science ads,
-        one table per level) and the chart of the sectors table.
+        The enriched ads, with ``sector`` and ``area``.
     """
-    ads = enrichment.enrich(ads)
     if company_table is None:
         company_table = pd.DataFrame(columns=companies.COLUMNS)
-    every_ad = remote.add_area(companies.add_sector(ads, company_table))
+    return remote.add_area(companies.add_sector(enrichment.enrich(ads), company_table))
+
+
+def jooble_section(
+    every_ad: pd.DataFrame, area: areas.Area
+) -> tuple[list[tuple[str, list[go.Figure]]], list[str], dict[str, str], go.Figure]:
+    """Charts by block, findings and tables of the ads of an area.
+
+    Args:
+        every_ad: Ads of every area (:func:`prepare_ads`), with at least one of this area in
+            Madrid.
+        area: Area to describe.
+
+    Returns:
+        Blocks of (heading, charts), the key findings, the HTML tables by anchor (``sectores``,
+        ``empresas``: companies ranked by target ads, and ``ofertas``: target ads, one table per
+        level) and the chart of the sectors table.
+    """
     # The charts and rankings describe the market of Madrid; the remote ads of the rest of Spain
     # are a filtered sample and would bias them, so they only go in the lists of ads
-    ads = every_ad[every_ad["area"] == remote.MADRID]
+    ads = every_ad[(every_ad["area"] == remote.MADRID) & area.market(every_ad)]
+    if area.about_cyber:
+        # Nearly every ad has it, and those with no other skill say nothing about what they ask
+        ads = ads.assign(skills=ads["skills"].map(lambda s: [x for x in s if x != CYBER_SKILL]))
     summary = analysis.jooble_summary(ads)
     total = len(ads)
 
     # Profile of the ads
     roles = ads["role"].value_counts().reindex(ROLE_ORDER, fill_value=0)
+    if not area.about_cyber:
+        roles = roles.drop(enrichment.CYBER_ROLE)
     role_fig = _bar_counts(roles, _counter("Ofertas por rol", total, total, "todas"))
+    if area.single_role:
+        levels = ads["seniority"].value_counts().reindex(SENIORITY_ORDER, fill_value=0)
+        role_fig = _bar_counts(
+            levels.rename(SENIORITY_NAMES),
+            _counter("Ofertas por nivel", total, total, "todas"),
+        )
     modes = ads.loc[ads["work_mode"] != enrichment.NOT_STATED, "work_mode"].value_counts()
     mode_fig = _bar_counts(
         modes,
@@ -910,10 +939,15 @@ def jooble_section(
 
     # Extra crosses for a Lead / Principal search: every group, so that the gaps are visible
     few = f"con menos de {analysis.MIN_SALARY_ADS}, solo los puntos"
-    role_salary, used = _salary_boxes(ads, "role", ROLE_ORDER)
+    compared, group = ("Nivel", "seniority") if area.single_role else ("Rol", "role")
+    named = ads.assign(seniority=ads["seniority"].map(SENIORITY_NAMES))
+    order = [SENIORITY_NAMES[s] for s in SENIORITY_ORDER] if area.single_role else ROLE_ORDER
+    if not area.about_cyber:
+        order = [role for role in order if role != enrichment.CYBER_ROLE]
+    role_salary, used = _salary_boxes(named, group, order)
     role_salary.update_layout(
         title_text=_counter(
-            "Rol vs salario: mínimo, punto medio y máximo de cada oferta",
+            f"{compared} vs salario: mínimo, punto medio y máximo de cada oferta",
             used,
             total,
             f"con salario; {few}",
@@ -946,7 +980,13 @@ def jooble_section(
 
     blocks = [
         ("Perfil de las ofertas", [role_fig, mode_fig, top_fig]),
-        ("Cruces principales", [role_skills, seniority_skills, skill_salary, mode_salary]),
+        (
+            "Cruces principales",
+            [
+                *([] if area.single_role else [role_skills]),
+                *(seniority_skills, skill_salary, mode_salary),
+            ],
+        ),
         (
             "Más cruces: salario",
             [role_salary, sector_salary],
@@ -954,10 +994,9 @@ def jooble_section(
         ("Fecha de publicación", [month_fig]),
     ]
 
-    # Rankings and lists: every data science / AI ad, whatever its level, since most titles
-    # do not state one
-    ds = ads[ads["role"].isin(analysis.DATA_SCIENCE_ROLES)].sort_values("updated", ascending=False)
-    ds_roles = ", ".join(analysis.DATA_SCIENCE_ROLES[:-1]) + f" y {analysis.DATA_SCIENCE_ROLES[-1]}"
+    # Rankings and lists: every target ad, whatever its level, since most titles do not state one
+    ds = ads[area.target(ads)].sort_values("updated", ascending=False)
+    jobs = area.jobs
     # Only the first synonym ("Lead"), so that the nine columns fit in one line
     level_heads = "".join(
         f"<th>{SENIORITY_NAMES[level].split(' / ')[0]}</th>" for level in SENIORITY_ORDER
@@ -967,13 +1006,13 @@ def jooble_section(
         return "".join(f"<td>{int(row[level])}</td>" for level in SENIORITY_ORDER)
 
     # The user is not looking for junior jobs: they count in the charts but are not listed
-    listed = every_ad[
-        every_ad["role"].isin(analysis.DATA_SCIENCE_ROLES) & (every_ad["seniority"] != "junior")
-    ].sort_values("updated", ascending=False)
+    listed = every_ad[area.target(every_ad) & (every_ad["seniority"] != "junior")].sort_values(
+        "updated", ascending=False
+    )
     listed_madrid = int((listed["area"] == remote.MADRID).sum())
     # One table per level, ten ads in view and the rest scrolling; each can be folded
     ads_tables = (
-        f"<p class='source'>Las {_fmt(len(listed))} ofertas de {ds_roles}, sin las junior: {_fmt(listed_madrid)} de "
+        f"<p class='source'>Las {_fmt(len(listed))} ofertas de {jobs}, sin las junior: {_fmt(listed_madrid)} de "
         f"Madrid y {_fmt(len(listed) - listed_madrid)} remotas del resto de España, que solo aparecen "
         "aquí, no en las gráficas ni en las otras tablas. En la columna Ubicación, «con visitas» "
         "es que el texto menciona ir a la oficina de vez en cuando, y «sin confirmar», que la "
@@ -1008,7 +1047,7 @@ def jooble_section(
     )
     companies_table = (
         f"<p class='source'>{_fmt(len(ranking))} empresas con {_fmt(int(ranking['ads'].sum()))} "
-        f"ofertas de {ds_roles}, de cualquier nivel (de {_fmt(len(ds))}; el resto no dice la "
+        f"ofertas de {jobs}, de cualquier nivel (de {_fmt(len(ds))}; el resto no dice la "
         "empresa). Se ven las 10 primeras; desliza para ver el resto y pulsa en ▾ para filtrar.</p>"
         "<div class='tablewrap top10'><table><thead><tr><th>#</th><th>Empresa</th>"
         f"<th>Sector</th><th>Ofertas</th>{level_heads}<th>Última</th></tr></thead><tbody>"
@@ -1031,7 +1070,7 @@ def jooble_section(
     unclassified = sectors.loc[sectors["sector"] == companies.NOT_CLASSIFIED, "ads"].sum()
     sectors_table = (
         f"<p class='source'>Sector de la empresa que publica, en {_fmt(int(sectors['ads'].sum()))} "
-        f"ofertas de {ds_roles}, de cualquier nivel; {_fmt(int(unclassified))} son de empresas "
+        f"ofertas de {jobs}, de cualquier nivel; {_fmt(int(unclassified))} son de empresas "
         f"sin clasificar (última fila). En <b>{companies.RECRUITER}</b> el sector es el de la "
         "consultora de selección, no el del cliente final. Se clasifica con una lista de "
         "recruiters, la industria de la empresa en Wikidata y palabras clave del nombre; se "
@@ -1046,10 +1085,21 @@ def jooble_section(
     def pct(value: object) -> str:
         return _fmt(int(str(value)) / total * 100, 0) + " %"
 
+    no_level = _fmt(int((ds["seniority"] == enrichment.NOT_STATED).sum()))
+    if area is areas.DATA:
+        first = (
+            f"{_fmt(total)} ofertas de datos guardadas de Madrid, {summary['data_scientist']} de "
+            f"data scientist. De {jobs} hay {_fmt(len(ds))}, y {no_level} no dicen el nivel."
+        )
+    else:
+        first = (
+            f"{_fmt(total)} ofertas de {jobs} guardadas de Madrid, y {no_level} no dicen el nivel."
+        )
+    if total < LOW_AREA_ADS:
+        first += " <b>Son muy pocas</b>: toma las gráficas como una lista de casos, no como una "
+        first += "tendencia."
     findings = [
-        f"{_fmt(total)} ofertas de datos guardadas de Madrid, {summary['data_scientist']} de data "
-        f"scientist. De ciencia de datos, IA y análisis ({ds_roles}) hay {_fmt(len(ds))}, y "
-        f"{_fmt(int((ds['seniority'] == enrichment.NOT_STATED).sum()))} no dicen el nivel.",
+        first,
         f"Información disponible: skills en el {pct(summary['with_skills'])}, modalidad en el "
         f"{pct(summary['with_mode'])} y salario anual en el {pct(summary['with_salary'])} de "
         "las ofertas. «Sin dato» significa que el título y el extracto no lo mencionan, no que "
@@ -1158,8 +1208,53 @@ th { color: #666666; font-weight: 600; position: sticky; top: 0; background: #ff
 .ads th:nth-child(1) { width: 78px; } .ads th:nth-child(2) { width: 27%; }
 .ads th:nth-child(5) { width: 88px; } .ads th:nth-child(6) { width: 92px; }
 .ads td { overflow-wrap: anywhere; }
+.areas { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 8px;
+         background: #f9f9f9; padding: 10px 0; }
+.areas[hidden] { display: none; }
+.areas button { border: 1px solid #cccccc; border-radius: 8px; background: #fff; color: #191919;
+                padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+.areas button span { color: #666666; font-weight: 400; margin-left: 4px; }
+.areas button[aria-pressed=true] { background: #1b64be; border-color: #1b64be; color: #fff; }
+.areas button[aria-pressed=true] span { color: #fff; }
+.area h2 { scroll-margin-top: 60px; }
+.area-name { font-size: 23px; border-top: 0; margin-top: 16px; }
 @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
 """
+
+
+# One area in view at a time. The charts are drawn with the three visible, so they get the right size
+AREAS_SCRIPT = """<script>
+(function () {
+  var bar = document.querySelector('.areas');
+  var sections = Array.from(document.querySelectorAll('section.area'));
+  function show(key) {
+    sections.forEach(function (section) { section.hidden = section.id !== key; });
+    bar.querySelectorAll('button').forEach(function (button) {
+      button.setAttribute('aria-pressed', String(button.dataset.area === key));
+    });
+    // The charts and the tables measure themselves again, in case the window changed meanwhile
+    window.dispatchEvent(new Event('resize'));
+  }
+  function fromHash() {  // a link to a section of an area opens that area
+    var target = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
+    var section = target && target.closest('section.area');
+    if (section) { show(section.id); target.scrollIntoView(); }
+    return Boolean(section);
+  }
+  bar.hidden = false;
+  bar.addEventListener('click', function (event) {
+    var button = event.target.closest('button');
+    if (!button) return;
+    show(button.dataset.area);
+    history.replaceState(null, '', '#' + button.dataset.area);
+    if (bar.getBoundingClientRect().top <= 0) {
+      document.getElementById(button.dataset.area).scrollIntoView();
+    }
+  });
+  window.addEventListener('hashchange', fromHash);
+  window.addEventListener('load', function () { if (!fromHash()) show(sections[0].id); });
+})();
+</script>"""
 
 
 class _Page:
@@ -1333,6 +1428,41 @@ def build_history_dashboard(
     return _write(page, path)
 
 
+def _area(page: _Page, every_ad: pd.DataFrame, area: areas.Area) -> None:
+    """Add the charts, the rankings and the lists of an area, in a section of its own."""
+    page.add(
+        f"<section class='area' id='{area.key}'><h2 class='area-name'>{area.name}</h2>"
+        f"<p class='sub'>{area.definition}</p>"
+    )
+    if not (area.market(every_ad) & (every_ad["area"] == remote.MADRID)).any():
+        page.add("<p class='warn'>Todavía no hay ofertas de Madrid de esta área.</p></section>")
+        return
+    blocks, findings, tables, sector_fig = jooble_section(every_ad, area)
+    anchors = [f"{area.key}-{i}" for i in range(len(blocks))]
+    links = [
+        *zip(anchors, (title for title, _ in blocks), strict=True),
+        (f"{area.key}-sectores", "Sectores"),
+        (f"{area.key}-empresas", "Empresas"),
+        (f"{area.key}-ofertas", "Ofertas por nivel"),
+    ]
+    page.add("<nav>" + "".join(f"<a href='#{a}'>{text}</a>" for a, text in links) + "</nav>")
+    page.findings(findings)
+    for anchor, (title, figs) in zip(anchors, blocks, strict=True):
+        page.add(f"<h2 id='{anchor}'>{title}</h2>")
+        pairs = [(1, 2)] if len(figs) == 3 and title.startswith("Perfil") else []
+        page.charts(figs, pairs=pairs)
+    page.add(
+        f"<h2 id='{area.key}-sectores'>Sectores con más ofertas de {area.jobs}</h2>"
+        + page.chart(sector_fig)
+        + tables["sectores"]
+        + f"<h2 id='{area.key}-empresas'>Empresas con más ofertas de {area.jobs}</h2>"
+        + tables["empresas"]
+        + f"<h2 id='{area.key}-ofertas'>Ofertas de {area.jobs} por nivel</h2>"
+        + tables["ofertas"]
+        + "</section>"
+    )
+
+
 def build_jooble_dashboard(
     ads: pd.DataFrame,
     path: Path,
@@ -1352,23 +1482,13 @@ def build_jooble_dashboard(
     """
     today = today or date.today()
     page = _Page()
-    blocks: list[tuple[str, list[go.Figure]]] = []
-    if not ads.empty:
-        blocks, findings, tables, sector_fig = jooble_section(ads, company_table)
-    anchors = [(f"b{i}", title) for i, (title, _) in enumerate(blocks)]
     _open_page(
         page,
-        "Tus ofertas: data scientist en la Comunidad de Madrid",
+        "Tus ofertas: datos, IA y ciberseguridad en la Comunidad de Madrid",
         f"Generado el {today:%d-%m-%Y} con <code>invoke collect.daily</code>, con las ofertas "
         "guardadas de Jooble. El contexto del mercado está en "
         f"<a href='{HISTORY_NAME}.html'>el dashboard histórico</a>.",
-        [
-            *anchors,
-            ("sectores", "Sectores"),
-            ("empresas", "Empresas"),
-            ("ofertas", "Ofertas por nivel"),
-            ("leyenda", "Cómo se clasifica"),
-        ],
+        [("leyenda", "Cómo se clasifica")],
     )
     if ads.empty:
         page.add(
@@ -1381,24 +1501,24 @@ def build_jooble_dashboard(
         "cada gráfico indica cuántas ofertas usa (n). Rol, nivel, modalidad, skills y salario "
         "se deducen del texto: ver <a href='#leyenda'>cómo se clasifica</a>.</p>"
     )
-    page.findings(findings)
-    for (anchor, _), (title, figs) in zip(anchors, blocks, strict=True):
-        page.add(f"<h2 id='{anchor}'>{title}</h2>")
-        pairs = [(1, 2)] if len(figs) == 3 and title.startswith("Perfil") else []
-        page.charts(figs, pairs=pairs)
+    every_ad = prepare_ads(ads, company_table)
+    counts = [
+        int((area.target(every_ad) & (every_ad["area"] == remote.MADRID)).sum())
+        for area in areas.AREAS
+    ]
+    # Buttons only make sense with JavaScript; without it, the areas go one after the other
     page.add(
-        "<h2 id='sectores'>Sectores con más ofertas de ciencia de datos, IA y análisis</h2>"
-        + page.chart(sector_fig)
-        + tables["sectores"]
+        "<div class='areas' hidden role='group' aria-label='Área'>"
+        + "".join(
+            f"<button type='button' data-area='{area.key}'>{area.name} <span>{_fmt(count)}</span>"
+            "</button>"
+            for area, count in zip(areas.AREAS, counts, strict=True)
+        )
+        + "</div>"
     )
-    page.add(
-        "<h2 id='empresas'>Empresas con más ofertas de ciencia de datos, IA y análisis</h2>"
-        + tables["empresas"]
-    )
-    page.add(
-        "<h2 id='ofertas'>Ofertas de ciencia de datos, IA y análisis por nivel</h2>"
-        + tables["ofertas"]
-    )
+    for area in areas.AREAS:
+        _area(page, every_ad, area)
+    page.add(AREAS_SCRIPT)
     page.add(f"<h2 id='leyenda'>Cómo se clasifican las ofertas</h2>{taxonomy_legend()}")
     page.add(f"<style>{table_filters.CSS}</style>{table_filters.SCRIPT}")
     return _write(page, path)

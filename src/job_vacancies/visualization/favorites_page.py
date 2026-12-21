@@ -16,7 +16,7 @@ import pandas as pd
 import plotly.graph_objects as go
 
 from job_vacancies import ads as saved_ads
-from job_vacancies import analysis, companies, employers, enrichment, favorites, remote
+from job_vacancies import analysis, areas, companies, employers, enrichment, favorites, remote
 from job_vacancies.config import DASHBOARDS_DIR, source_dir
 from job_vacancies.sources import jooble_companies
 from job_vacancies.text import normalize_text
@@ -247,7 +247,9 @@ def _summary_table(
             f"<tr><td title='{variants}'><b>{html.escape(str(name))}</b></td>"
             f"<td>{html.escape(sectors.get(str(name), companies.NOT_CLASSIFIED))}</td>"
             f"<td><b>{int(r['ads'])}</b></td><td>{int(r['last_30'])}</td>"
-            + share(int(r["target"]), int(r["ads"]))
+            + share(int(r["data"]), int(r["ads"]))
+            + share(int(r["cyber"]), int(r["ads"]))
+            + f"<td>{int(r['both'])}</td>"
             + share(int(r["senior"]), int(r["with_level"]))
             + share(int(r["remote"]), int(r["with_mode"]))
             + salary
@@ -256,7 +258,7 @@ def _summary_table(
         )
     return (
         "<div class='tablewrap summary'><table><thead><tr><th>Empresa</th><th>Sector</th>"
-        "<th>Vacantes</th><th>Últimos 30 días</th><th>De tus roles</th><th>Senior o más</th>"
+        "<th>Vacantes</th><th>Últimos 30 días</th><th>Datos e IA</th><th>Ciberseguridad</th><th>Ambas a la vez</th><th>Senior o más</th>"
         "<th>Remoto o híbrido</th><th>Salario mediano</th><th>Última</th><th>Seguida desde</th>"
         f"</tr></thead><tbody>{rows}</tbody></table></div>"
     )
@@ -322,6 +324,36 @@ def favorite_ads(
     unique = [analysis.unique_vacancies(found[part]) for part in (madrid, ~madrid)]
     joined = pd.concat([part for part in unique if not part.empty], ignore_index=True)
     return enrichment.confirm_architects(enrichment.enrich(joined))
+
+
+def _jobs_and_levels(
+    page: base._Page, madrid: pd.DataFrame, order: list[str], area: areas.Area
+) -> None:
+    """Add how the vacancies of an area are split by job and by level in each company."""
+    page.add(f"<h3>{area.name}</h3>")
+    target = madrid[area.target(madrid)]
+    if target.empty:
+        page.add("<p class='source'>Ninguna vacante de esta área en tus favoritas.</p>")
+        return
+
+    def title(text: str) -> str:
+        return base._counter(
+            f"{area.name} · {text}: % de esas vacantes en cada empresa",
+            len(target), len(madrid), area.jobs,
+        )  # fmt: skip
+
+    charts = []
+    if not area.single_role:
+        roles = [role for role in base.ROLE_ORDER if (target["role"] == role).any()]
+        if area is areas.DATA:
+            roles = list(analysis.DATA_SCIENCE_ROLES)
+        charts.append(_share_chart(target, order, "role", roles, title("Puestos")))
+    charts.append(
+        _share_chart(
+            target, order, "seniority", base.SENIORITY_ORDER, title("Nivel"), base.SENIORITY_NAMES
+        )
+    )
+    page.charts(charts)
 
 
 def build_page(
@@ -390,7 +422,9 @@ def build_page(
         f"<h2 id='resumen'>Comparación de {len(order)} empresas</h2>"
         f"<p class='source'>{base._fmt(total)} vacantes en la Comunidad de Madrid de cualquier "
         "puesto, sin contar las copias de la misma vacante en otros portales o con otro nombre de "
-        "la empresa, ni las ofertas cuyo texto nombra a otra empresa. «De tus roles» son las de data scientist, ML/AI engineer y data analyst. "
+        "la empresa, ni las ofertas cuyo texto nombra a otra empresa. «Datos e IA» son las de data scientist, ML/AI engineer y data analyst; «Ciberseguridad», las "
+        "de ese rol, y «Ambas a la vez», el número de puestos que juntan los dos mundos (también "
+        "cuentan en su rol). "
         "«Senior o más» y «Remoto o híbrido» se calculan sobre las vacantes que dicen el nivel o "
         f"la modalidad. En gris, muestra baja (menos de {analysis.LOW_SAMPLE_ADS}). Pasa el ratón "
         "por una empresa para ver los nombres que agrupa.</p>"
@@ -429,28 +463,9 @@ def build_page(
 
     # Only the target roles, also in the total: among every job of a company they are so few that
     # the shares would all be close to zero
-    target = madrid[madrid["role"].isin(analysis.DATA_SCIENCE_ROLES)]
-    criterion = "data scientist, ML/AI engineer y data analyst"
     page.add("<h2 id='puestos'>Puestos y niveles</h2>")
-    page.charts(
-        [
-            _share_chart(
-                target, order, "role", list(analysis.DATA_SCIENCE_ROLES),
-                base._counter(
-                    "Puestos: % de las vacantes de tus roles en cada empresa",
-                    len(target), total, criterion,
-                ),
-            ),
-            _share_chart(
-                target, order, "seniority", base.SENIORITY_ORDER,
-                base._counter(
-                    "Nivel: % de las vacantes de tus roles en cada empresa",
-                    len(target), total, criterion,
-                ),
-                base.SENIORITY_NAMES,
-            ),
-        ]
-    )  # fmt: skip
+    for area in areas.AREAS:
+        _jobs_and_levels(page, madrid, order, area)
 
     page.add("<h2 id='skills'>Skills</h2>")
     with_skills = madrid[madrid["skills"].str.len() > 0]
@@ -479,21 +494,24 @@ def build_page(
     )  # fmt: skip
     page.charts([salaries])
 
-    listed = ads[
-        ads["role"].isin(analysis.DATA_SCIENCE_ROLES) & (ads["seniority"] != "junior")
-    ].sort_values("updated", ascending=False)
-    listed = listed.assign(sector=listed["company"].map(sectors).fillna(companies.NOT_CLASSIFIED))
-    remotes = int((listed["area"] != remote.MADRID).sum())
+    ads = ads.assign(sector=ads["company"].map(sectors).fillna(companies.NOT_CLASSIFIED))
     page.add(
-        "<h2 id='ofertas'>Ofertas de tus roles en tus favoritas</h2>"
-        f"<p class='source'>{base._fmt(len(listed))} ofertas de data scientist, ML/AI engineer y "
-        f"data analyst, sin las junior, de la más reciente a la más antigua ({remotes} remotas del "
-        "resto de España). Se ven las 10 primeras; desliza para ver el resto y pulsa en ▾ para "
-        "filtrar. La fecha es la de la primera publicación que se conoce.</p>"
-        "<div class='level favs'><div class='tablewrap fit10'>"
-        + base._ads_table(listed, with_level=True)
-        + "</div></div>"
+        "<h2 id='ofertas'>Ofertas de tus áreas en tus favoritas</h2>"
+        "<p class='source'>Sin las junior, de la más reciente a la más antigua. Se ven las 10 "
+        "primeras de cada área; desliza para ver el resto y pulsa en ▾ para filtrar. La fecha es la "
+        "de la primera publicación que se conoce.</p>"
     )
+    for area in areas.AREAS:
+        listed = ads[area.target(ads) & (ads["seniority"] != "junior")]
+        listed = listed.sort_values("updated", ascending=False)
+        remotes = int((listed["area"] != remote.MADRID).sum())
+        page.add(
+            f"<details class='level favs' open><summary>{area.name} <span>"
+            f"{base._fmt(len(listed))} ofertas, {remotes} remotas del resto de España</span>"
+            "</summary><div class='tablewrap fit10'>"
+            + base._ads_table(listed, with_level=True)
+            + "</div></details>"
+        )
     page.add(f"<style>{table_filters.CSS}{CSS}</style>{table_filters.SCRIPT}")
     return base._write(page, path)
 

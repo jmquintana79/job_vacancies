@@ -64,12 +64,22 @@ MAX_ADS = 1500
 DEFAULT_LOCATION = "Comunidad de Madrid"
 
 # "data scientist" already covers the senior, lead and principal roles and the Spanish title
-DEFAULT_QUERIES: tuple[str, ...] = ("data scientist",)
+# "ciberseguridad" finds the same ads as "cybersecurity"
+CYBER_QUERY = "ciberseguridad"
+DEFAULT_QUERIES: tuple[str, ...] = ("data scientist", CYBER_QUERY)
 
 # Second search: remote jobs in the rest of Spain. Jooble has no remote filter, so the word goes in
 # the keywords and most of the ads found are discarded (see ``remote``)
-REMOTE_QUERIES: tuple[str, ...] = ("data scientist remoto", "data scientist remote")
-REMOTE_PAGES = 5  # per query: 10 requests at most
+CYBER_REMOTE_QUERIES = ("ciberseguridad remoto", "cybersecurity remote")
+# With the pages of each one: 16 requests at most, so that a full run stays within the limit
+REMOTE_QUERIES: tuple[tuple[str, int], ...] = (
+    ("data scientist remoto", 5),
+    ("data scientist remote", 5),
+    *((keywords, 3) for keywords in CYBER_REMOTE_QUERIES),
+)
+
+# Searches of cybersecurity jobs; every other one is of data jobs. Both also find other jobs
+CYBER_SEARCHES = frozenset({CYBER_QUERY, *CYBER_REMOTE_QUERIES})
 
 # Days re-requested before the last run: ``datecreatedfrom`` works by day and an ad can be
 # indexed a little after its publication date; the repeated ads are removed by id
@@ -189,7 +199,10 @@ def parse_ads(jobs: list[dict[str, Any]]) -> pd.DataFrame:
     df = df.replace("", pd.NA)
     # The id is a signed 64-bit integer; kept as text so no tool rounds it
     df["id"] = df["id"].astype("string")
-    df["updated"] = pd.to_datetime(df["updated"], errors="coerce")
+    # Some ads come with a time zone, or with other decimals, and most without: all of them to UTC
+    # without a zone, or they could not be sorted together
+    updated = pd.to_datetime(df["updated"], errors="coerce", format="ISO8601", utc=True)
+    df["updated"] = updated.dt.tz_localize(None)
     return df
 
 
@@ -257,11 +270,12 @@ def _last_run(folder: Path) -> datetime | None:
     return datetime.fromisoformat(json.loads(path.read_text())["last_run"])
 
 
-def _date_from(saved: pd.DataFrame, location: str) -> date | None:
-    """First day to search in a location: just before its last saved ads, or no limit."""
+def _date_from(saved: pd.DataFrame, location: str, keywords: str) -> date | None:
+    """First day to search: just before the last ads saved there of that field, or no limit."""
     if saved.empty:
         return None
-    dates = saved.loc[saved["query_location"] == location, "date"]
+    same_field = saved["query_keywords"].isin(CYBER_SEARCHES) == (keywords in CYBER_SEARCHES)
+    dates = saved.loc[(saved["query_location"] == location) & same_field, "date"]
     return None if dates.empty else dates.max().date() - timedelta(days=OVERLAP_DAYS)
 
 
@@ -281,7 +295,7 @@ def collect_daily(
 
     Asks only for the ads published since the day of the last saved snapshot (minus
     ``OVERLAP_DAYS``), drops the ads already saved in any snapshot and keeps the ``max_ads``
-    most recent. Running it twice the same day adds the new ads to that day's snapshot.
+    most recent of each field (data and cybersecurity). Running it twice the same day adds the new ads to that day's snapshot.
 
     Then it searches the whole of Spain (``REMOTE_QUERIES``) and adds only the ads from outside
     Madrid that can be done remotely; ``query_location`` tells them apart.
@@ -296,7 +310,7 @@ def collect_daily(
     Args:
         location: Location as written on the Jooble site.
         queries: Keyword searches to run.
-        max_ads: Most recent new ads kept.
+        max_ads: Most recent new ads kept of each field.
         full: Ignore the previous snapshots' dates and search every published ad.
         force: Run even if the previous run was moments ago.
         include_remote: Also search the remote jobs of the rest of Spain.
@@ -314,7 +328,7 @@ def collect_daily(
         ValueError: If the run could exceed ``MAX_DAILY_REQUESTS``.
     """
     pages = math.ceil(max_ads / PAGE_SIZE)
-    remote_requests = len(REMOTE_QUERIES) * REMOTE_PAGES if include_remote else 0
+    remote_requests = sum(n for _, n in REMOTE_QUERIES) if include_remote else 0
     if len(queries) * pages + remote_requests > MAX_DAILY_REQUESTS:
         raise ValueError(
             f"{len(queries)} queries x {pages} pages + {remote_requests} of the remote search "
@@ -351,11 +365,11 @@ def collect_daily(
     searches = [(keywords, location, pages) for keywords in queries]
     if include_remote:
         # After Madrid, so that it is the one left out if the quota runs out
-        searches += [(keywords, remote.SPAIN, REMOTE_PAGES) for keywords in REMOTE_QUERIES]
+        searches += [(keywords, remote.SPAIN, n) for keywords, n in REMOTE_QUERIES]
     frames = []
     problems = []
     for keywords, place, max_pages in searches:
-        date_from = None if full else _date_from(saved, place)
+        date_from = None if full else _date_from(saved, place, keywords)
         logger.info("Searching %r in %s from %s", keywords, place, date_from or "the start")
         ads, stopped = search(keywords, place, date_from, max_pages, quota)
         ads["query_keywords"] = keywords
@@ -373,7 +387,9 @@ def collect_daily(
     new = found[~found["id"].isin(seen)]
     new = new.sort_values("updated", ascending=False, na_position="last")
     from_spain = new["query_location"] == remote.SPAIN
-    new = pd.concat([new[~from_spain].head(max_ads), new[from_spain]])
+    cyber = new["query_keywords"].isin(CYBER_SEARCHES)
+    in_madrid = [new[~from_spain & part].head(max_ads) for part in (~cyber, cyber)]
+    new = pd.concat([*in_madrid, new[from_spain]])
     logger.info(
         "%d ads found, %d new (%d remote from outside Madrid)",
         len(found), len(new), int(from_spain.sum()),

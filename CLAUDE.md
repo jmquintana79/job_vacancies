@@ -26,6 +26,9 @@ Recopilación de vacantes de empleo en Madrid, actuales e históricas, para aná
   vez en cuando) e `invoke collect.daily` (Jooble; incremental, hasta a diario). Cada una genera
   su propio dashboard (`historico_vacantes.html` y `ofertas_jooble.html`). Las comprobaciones de
   frescura y cuota están en `freshness.py`, `history.py` y `sources/jooble.py`: no las quites.
+- Las áreas (datos e IA, ciberseguridad y las dos a la vez; `areas.py`) se muestran siempre separadas,
+  por decisión del usuario: no las sumes en una gráfica ni en un ranking. Lo que encuentra la
+  búsqueda de ciberseguridad y no es de ninguna área es ruido y no cuenta.
 - Los salarios en otra moneda (`currency.py`, cambio del BCE en `sources/ecb.py`) solo se convierten
   para mostrarlos en las tablas: no los metas en las gráficas ni en las medianas.
 - No se versiona `data/` (salvo los `.gitkeep`) ni los dashboards `ofertas_jooble.html` (el repo es
