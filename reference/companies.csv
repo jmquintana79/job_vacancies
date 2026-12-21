@@ -2,7 +2,6 @@ company,key,aliases,sector,source,wikidata_id,industries,updated
 10x Team,10x team,10x Team,sin clasificar,,,,2026-12-21
 2217 BD Switzerland Sarl 2217,bd switzerland sarl 2217,2217 BD Switzerland Sarl 2217,sin clasificar,,,,2026-12-14
 24 Liesno Buno SL,liesno buno,24 Liesno Buno SL,sin clasificar,,,,2026-12-15
-"302_MstarEurServSL Morningstar Europe Services, S.L. Legal E...","mstareurservsl morningstar europe services, s.l. legal e","302_MstarEurServSL Morningstar Europe Services, S.L. Legal E...",sin clasificar,,,,2026-12-14
 360learning,360learning,360learning,Otros,wikidata,Q17173066,,2026-12-17
 "930G DWS International GmbH, Madrid Branch","930g dws international gmbh, madrid branch","930G DWS International GmbH, Madrid Branch",sin clasificar,,,,2026-12-14
 ABB,abb,ABB,Energía y utilities,wikidata,Q52825,robotics | electrical engineering,2026-12-15
@@ -205,7 +204,7 @@ Duduo,duduo,Duduo,sin clasificar,,,,2026-12-14
 DXC Technology,dxc technology,DXC Technology,Otros,wikidata,Q28782856,quaternary sector of the economy,2026-12-14
 Eacnur,eacnur,Eacnur,sin clasificar,,,,2026-12-14
 Earlybird Farm,earlybird farm,Earlybird Farm,sin clasificar,,,,2026-12-14
-Ebury,ebury,Ebury,sin clasificar,,,,2026-12-14
+Ebury,ebury,Ebury,Banca y finanzas,user keyword,,,2026-12-21
 ECOMgroup,ecomgroup,ECOMgroup,sin clasificar,,,,2026-12-16
 Ecovadis,ecovadis,Ecovadis,sin clasificar,,,,2026-12-15
 EIT Urban Mobility,eit urban mobility,EIT Urban Mobility,Transporte y logística,keywords,,,2026-12-15
@@ -454,7 +453,7 @@ Minsait,minsait,Minsait,Consultoría y servicios IT,user keyword,,,2026-12-15
 Modea,modea,Modea,sin clasificar,,,,2026-12-19
 Modern Talent Hub,modern talent hub,Modern Talent Hub,sin clasificar,,,,2026-12-20
 Morgan Philips Group,morgan philips,Morgan Philips Group,Recruiter / ETT,wikidata,Q135465371,human resource management,2026-12-14
-Morningstar,morningstar,"Morningstar | Morningstar, Inc.",Banca y finanzas,wikidata,Q1389504,financial services,2026-12-14
+Morningstar,morningstar,"Morningstar | Morningstar, Inc. | 302_MstarEurServSL Morningstar Europe Services, S.L. Legal E...",Banca y finanzas,wikidata,Q1389504,financial services,2026-12-21
 Mozilla,mozilla,Mozilla,Tecnología y software,wikidata,Q169925,software industry,2026-12-17
 Mozilla Foundation,mozilla foundation,Mozilla Foundation,sin clasificar,,,,2026-12-18
 Multiplica,multiplica,Multiplica,sin clasificar,,,,2026-12-15
