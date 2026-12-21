@@ -41,6 +41,9 @@ Recopilación de vacantes de empleo en Madrid, actuales e históricas, para aná
   diccionarios de `enrichment.py`, y las skills de `reference/skills.csv` (`skills.py`); ambos
   generan la leyenda del dashboard: cambia los sinónimos solo ahí. El usuario amplía las skills con
   `invoke skills.add`: no quites las suyas.
+- Las skills de IA generativa y de «Gestión y estrategia» son familias aparte de las técnicas
+  (`skills.GEN_AI`, `skills.MANAGEMENT`): las gráficas comparan ofertas con gestión y sin gestión, y no
+  se cruzan con el salario. No añadas a gestión palabras ambiguas como «estratégico» o «liderar».
 - El sector de las empresas está en `reference/companies.csv` (versionado; `companies.py`): lista
   de recruiters, Wikidata y palabras clave, sin LLM ni API de pago (decisión del usuario). Las
   filas con `source` = `manual` no se sobrescriben nunca. Las palabras clave del usuario

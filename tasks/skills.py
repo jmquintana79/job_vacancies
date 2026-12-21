@@ -26,7 +26,8 @@ from tasks.collect import CLI
 @task(
     help={
         "name": "Skill name; it is also searched in the ads.",
-        "family": "Lenguajes, ML / IA, Ingeniería de datos, Cloud, BI, MLOps, Idiomas or Dominio.",
+        "family": "Lenguajes, ML / IA, Ingeniería de datos, Cloud, BI, MLOps, IA generativa, "
+        "Ciberseguridad, Idiomas, Dominio or Gestión y estrategia.",
         "synonyms": "Other ways to write it, separated by commas.",
         "force": "Add it even if another skill already finds that name.",
     }

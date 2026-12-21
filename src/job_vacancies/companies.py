@@ -41,6 +41,7 @@ ALIAS_SEP = " | "
 
 NOT_CLASSIFIED = "sin clasificar"
 RECRUITER = "Recruiter / ETT"
+SUSTAINABILITY = "Sostenibilidad y medioambiente"
 MANUAL = "manual"
 USER_KEYWORD = "user keyword"
 
@@ -96,6 +97,12 @@ SECTOR_RULES: tuple[SectorRule, ...] = (
     SectorRule(
         "Salud y farma",
         r"pharma|farma|health|salud|hospital(?!ity)|medic|biotec|biolog|clinic|laborator|diagnost",
+    ),
+    # Environment, climate, earth sciences and agriculture; "climate" and not "climatización"
+    SectorRule(
+        SUSTAINABILITY,
+        r"sustainab|sostenib|environmental|medio ?ambient|\bclimate\b|agricult|agribusiness"
+        r"|agronom|geophysic|geofisic|meteorolog",
     ),
     SectorRule(
         "Defensa y aeroespacial",

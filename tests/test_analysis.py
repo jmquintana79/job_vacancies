@@ -157,3 +157,23 @@ def test_salary_distribution() -> None:
     assert top[["low", "q1", "median", "q3", "high"]].tolist() == [40e3, 45e3, 50e3, 70e3, 90e3]
     by_max, _, _ = analysis.salary_distribution(ads, "role", ["a", "b"], sort_by="salary_max")
     assert by_max["group"].tolist() == ["b", "a"]
+
+
+def test_with_management_and_share_by_flag() -> None:
+    ads = pd.DataFrame(
+        {
+            "skills": [["python", "roadmap"], ["python"], ["sql", "sql"], []],
+            "seniority": ["senior", "lead", "sin dato", "sin dato"],
+        }
+    )
+    flag = analysis.with_management(ads, {"roadmap"})
+    assert flag.tolist() == [True, True, False, False]
+    table, yes, no = analysis.share_by_flag(ads["skills"], flag)
+    assert (yes, no) == (2, 2)
+    assert table.index.tolist() == ["python", "roadmap", "sql"]
+    assert table["yes"].tolist() == [100, 50, 0]
+    # A repeated value counts once, and the ad without any counts in the total
+    assert table["no"].tolist() == [0, 0, 50]
+    assert analysis.share_by_flag(ads["skills"], flag, top=1)[0].index.tolist() == ["python"]
+    # A group without ads has no shares, not an error
+    assert analysis.share_by_flag(ads["skills"], flag & False)[0]["yes"].tolist() == [0, 0, 0]

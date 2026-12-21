@@ -572,6 +572,145 @@ def _sector_bars(sectors: pd.DataFrame, total: int) -> go.Figure:
     return fig
 
 
+def _two_bars(
+    values: pd.Series, flag: pd.Series, names: tuple[str, str], title: str, top: int | None = None
+) -> go.Figure:
+    """Two bars per value: % of the ads that have it, in two groups of ads.
+
+    Args:
+        values: List of values of each ad.
+        flag: Mask of the ads of the first group.
+        names: Names of the groups for the legend, which adds their number of ads.
+        title: Title of the chart.
+        top: Show only the values in most ads.
+
+    Returns:
+        The figure. A group without ads has no bars.
+    """
+    table, *sizes = analysis.share_by_flag(values, flag, top)
+    fig = go.Figure()
+    for column, name, size, color in zip(("yes", "no"), names, sizes, (ORANGE, BLUE), strict=True):
+        if not size:
+            continue
+        fig.add_trace(
+            go.Bar(
+                x=table[column],
+                y=list(table.index),
+                orientation="h",
+                name=f"{name} (n={_fmt(size)})",
+                marker={"color": color},
+                customdata=table[f"n_{column}"],
+                # The number of ads too: many of the shares come from two or three
+                texttemplate="%{x:.0f} % (%{customdata})",
+                textposition="outside",
+                cliponaxis=False,
+                hovertemplate=(
+                    f"%{{y}} · {html.escape(name)}: %{{x:.0f}} % (%{{customdata}} de {_fmt(size)})"
+                    "<extra></extra>"
+                ),
+            )
+        )
+    _layout(fig, title, 44 * len(table) + 150)
+    fig.update_layout(
+        barmode="group",
+        showlegend=True,  # plotly hides it if there is a single group
+        bargap=0.3,
+        margin={"l": 210, "r": 70, "t": 100},
+        legend={"orientation": "h", "y": 1, "yanchor": "bottom", "x": 0},
+    )
+    fig.update_xaxes(ticksuffix=" %", rangemode="tozero")
+    fig.update_yaxes(autorange="reversed", showgrid=False)
+    return fig
+
+
+# Skills of each chart: more would not be readable
+TOP_SKILLS = 12
+
+# "IA" alone says little (it is in most of the titles): apart from its family, or that one would
+# look the same in every group
+GENERIC_AI = "IA"
+SENIOR_LEVELS = ("principal", "lead", "senior")
+SKILLS_BLOCK = "Skills: con gestión y sin gestión"
+SKILLS_NOTE = (
+    "<p class='source'><b>Con gestión</b>: la oferta menciona alguna skill de «Gestión y "
+    "estrategia» (stakeholders, valor de negocio, liderazgo de equipos, trabajo transversal, "
+    "mentoring o roadmap) o es de nivel lead (lead, head, manager, director, responsable). "
+    "<b>Sin gestión</b>: el resto, también si el extracto no llega a decirlo. Entre "
+    "paréntesis, el número de ofertas: con pocas, una sola mueve varios puntos.</p>"
+)
+
+
+def _skill_charts(ads: pd.DataFrame) -> list[go.Figure]:
+    """Skills asked with and without management, and those of management by level."""
+    family = {skill.name: skill.family for skill in skills.load()}
+    management = skills.by_family([skills.MANAGEMENT])
+    gen_ai = skills.by_family([skills.GEN_AI])
+    total = len(ads)
+    # Every chart of what is asked has the same ads, so that their bars can be compared
+    asked = ads["skills"].map(lambda names: [n for n in names if n not in management])
+    data = ads[asked.str.len() > 0]
+    asked = asked[data.index]
+    flag = analysis.with_management(data, management)
+    groups = ("Con gestión", "Sin gestión")
+    with_management = int(flag.sum())
+    if with_management < analysis.LOW_SAMPLE_ADS:
+        # Shares of two or three ads would look like a result: all of them together
+        flag = pd.Series(False, index=flag.index)
+        groups = ("", f"Todas: solo {with_management} con gestión, muy pocas para comparar")
+    used = "con alguna skill técnica o de IA generativa"
+
+    def _family(name: str) -> str:
+        return "IA (mención genérica)" if name == GENERIC_AI else family.get(name, "Otras")
+
+    figs = []
+    if len(data):
+        technical = asked.map(lambda names: [n for n in names if n not in gen_ai])
+        figs = [
+            _two_bars(
+                asked.map(lambda names: [_family(n) for n in names]), flag, groups,
+                _counter(
+                    "Qué familias de skills se piden (% de ofertas)", len(data), total, used
+                ),
+            ),
+            _two_bars(
+                technical, flag, groups,
+                _counter(
+                    f"Detalle: las {TOP_SKILLS} skills técnicas más pedidas (% de ofertas)",
+                    len(data), total, used,
+                ),
+                TOP_SKILLS,
+            ),
+        ]  # fmt: skip
+        in_ai = asked.map(lambda names: [n for n in names if n in gen_ai])
+        mentions = int((in_ai.str.len() > 0).sum())
+        if mentions >= analysis.MIN_SKILL_ADS:
+            figs.append(
+                _two_bars(
+                    in_ai, flag, groups,
+                    _counter(
+                        "Qué se pide de IA generativa (% de ofertas)", len(data), total,
+                        f"{used}; {_fmt(mentions)} mencionan la IA generativa",
+                    ),
+                    TOP_SKILLS,
+                )
+            )  # fmt: skip
+    in_management = ads["skills"].map(lambda names: [n for n in names if n in management])
+    mentions = int((in_management.str.len() > 0).sum())
+    if mentions >= analysis.MIN_SKILL_ADS:
+        figs.append(
+            _two_bars(
+                in_management.map(lambda names: ["Alguna de ellas", *names] if names else []),
+                ads["seniority"].isin(SENIOR_LEVELS),
+                ("Senior, lead o principal", "Resto, también sin nivel conocido"),
+                _counter(
+                    "Skills de gestión y estrategia por nivel (% de ofertas)", total, total,
+                    f"todas; {_fmt(mentions)} mencionan alguna",
+                ),
+            )
+        )  # fmt: skip
+    return figs
+
+
 def _share_heatmap(
     share: pd.DataFrame, per_group: pd.Series, title: str, labels: dict[str, str] | None = None
 ) -> go.Figure:
@@ -876,6 +1015,31 @@ def prepare_ads(ads: pd.DataFrame, company_table: pd.DataFrame | None = None) ->
     return ai_training.add_flag(remote.add_area(classified))
 
 
+# Sectors of the table of industry and environment, a choice of the user
+INDUSTRY_SECTORS = ("Energía y utilities", "Industria y automoción", companies.SUSTAINABILITY)
+
+
+def _industry_table(listed: pd.DataFrame) -> str:
+    """Table of the ads of the industrial and environmental companies, with every level.
+
+    Args:
+        listed: Ads of the lists, from the latest to the oldest.
+    """
+    ads = listed[listed["sector"].isin(INDUSTRY_SECTORS)]
+    if ads.empty:
+        return ""
+    madrid = int((ads["area"] == remote.MADRID).sum())
+    return (
+        "<details class='level favs' open><summary>Industria y medioambiente "
+        f"<span>{_fmt(len(ads))} ofertas de cualquier nivel: {_fmt(madrid)} de Madrid y "
+        f"{_fmt(len(ads) - madrid)} remotas del resto de España</span></summary>"
+        f"<p class='source inside'>Empresas de {', '.join(INDUSTRY_SECTORS[:-1])} y "
+        f"{INDUSTRY_SECTORS[-1]}. Estas ofertas salen también en la tabla de su nivel. No están las "
+        "que publica una consultora de selección para un cliente de estos sectores.</p>"
+        f"<div class='tablewrap fit10'>{_ads_table(ads, with_level=True)}</div></details>"
+    )
+
+
 def jooble_section(
     every_ad: pd.DataFrame, area: areas.Area
 ) -> tuple[list[tuple[str, list[go.Figure]]], list[str], dict[str, str], go.Figure]:
@@ -917,51 +1081,49 @@ def jooble_section(
         _counter("Modalidad", int(modes.sum()), total, "las que la mencionan"),
         260,
     )
-    with_skills = ads[ads["skills"].str.len() > 0]
-    top = with_skills["skills"].explode().value_counts().head(20)
-    top_fig = _bar_counts(
-        (top / len(with_skills) * 100).round(0).astype(int),
-        _counter(
-            "Skills más pedidas (% de ofertas)",
-            len(with_skills),
-            total,
-            "con al menos una skill en título o extracto",
-        ),
-        560,
-    )
-    top_fig.update_traces(texttemplate="%{x} %", hovertemplate="%{y}: %{x} %<extra></extra>")
 
-    # Cross tables
-    share, per_group, used = analysis.skills_by_group(ads, "role", ROLE_ORDER)
+    # Cross tables. Only the technical skills, with every one of generative AI as a single one: the
+    # detail of the latter and those of management have their own charts
+    gen_ai, management = (skills.by_family([f]) for f in (skills.GEN_AI, skills.MANAGEMENT))
+    technical = ads.assign(
+        skills=ads["skills"].map(
+            lambda names: [n for n in names if n not in gen_ai and n not in management]
+        )
+    )
+    with_ai = ads["skills"].map(lambda names: [skills.GEN_AI] if gen_ai.intersection(names) else [])
+    crossed = technical.assign(skills=technical["skills"] + with_ai)
+    criterion = f"con alguna skill técnica; las {TOP_SKILLS} más pedidas"
+    share, per_group, used = analysis.skills_by_group(crossed, "role", ROLE_ORDER)
     role_skills = _share_heatmap(
-        share,
+        share.iloc[:, :TOP_SKILLS],
         per_group,
         _counter(
             "Rol vs skills: % de ofertas de cada rol que piden cada skill",
             used,
             total,
-            f"con al menos una skill; skills con {analysis.MIN_SKILL_ADS}+ ofertas",
+            criterion,
         ),
     )
-    share, per_group, used = analysis.skills_by_group(ads, "seniority", SENIORITY_ORDER)
+    share, per_group, used = analysis.skills_by_group(crossed, "seniority", SENIORITY_ORDER)
     seniority_skills = _share_heatmap(
-        share,
+        share.iloc[:, :TOP_SKILLS],
         per_group,
         _counter(
             "Seniority vs skills: % de ofertas de cada nivel que piden cada skill",
             used,
             total,
-            f"con al menos una skill; skills con {analysis.MIN_SKILL_ADS}+ ofertas",
+            criterion,
         ),
         SENIORITY_NAMES,
     )
-    skill_salary, used = _salary_boxes(ads, "skills")
+    # Neither those of generative AI nor of management: they have too few salaries
+    skill_salary, used = _salary_boxes(technical, "skills")
     skill_salary.update_layout(
         title_text=_counter(
-            "Skills vs salario: mínimo, punto medio y máximo de cada oferta",
+            "Skills técnicas vs salario: mínimo, punto medio y máximo de cada oferta",
             used,
             total,
-            f"con salario anual y alguna skill; skills con {analysis.MIN_SALARY_ADS}+ salarios",
+            f"con salario anual y skill técnica; skills con {analysis.MIN_SALARY_ADS}+ salarios",
         )
     )
     bands = [label for label, _ in enrichment.SALARY_BANDS]
@@ -1019,7 +1181,8 @@ def jooble_section(
     month_fig.update_layout(margin={"t": 70})
 
     blocks = [
-        ("Perfil de las ofertas", [role_fig, mode_fig, top_fig]),
+        ("Perfil de las ofertas", [role_fig, mode_fig]),
+        (SKILLS_BLOCK, _skill_charts(ads)),
         (
             "Cruces principales",
             [
@@ -1064,6 +1227,8 @@ def jooble_section(
         "publicación (≈) y no cuentan en las gráficas de salario. Cada "
         "filtro afecta solo a su tabla.</p>" + _hide_ai_box(listed)
     )
+    if area is areas.DATA:
+        ads_tables += _industry_table(listed)
     for level in SENIORITY_ORDER:
         level_ads = listed[listed["seniority"] == level]
         if not level_ads.empty:
@@ -1242,6 +1407,7 @@ th { color: #666666; font-weight: 600; position: sticky; top: 0; background: #ff
 .level { border: 1px solid rgba(11,11,11,0.10); border-radius: 8px; margin: 12px 0;
          background: #fff; }
 .level summary { cursor: pointer; padding: 10px 12px; font-weight: 600; font-size: 16px; }
+.source.inside { margin: 0; padding: 0 12px 10px; }
 .level summary span { color: #666666; font-weight: 400; font-size: 13px; margin-left: 6px; }
 /* Fixed widths so that the columns line up across the tables of each level */
 .ads { table-layout: fixed; }
@@ -1496,7 +1662,9 @@ def _area(page: _Page, every_ad: pd.DataFrame, area: areas.Area) -> None:
     page.findings(findings)
     for anchor, (title, figs) in zip(anchors, blocks, strict=True):
         page.add(f"<h2 id='{anchor}'>{title}</h2>")
-        pairs = [(1, 2)] if len(figs) == 3 and title.startswith("Perfil") else []
+        if title == SKILLS_BLOCK:
+            page.add(SKILLS_NOTE)
+        pairs = [(0, 1)] if title.startswith("Perfil") else []
         page.charts(figs, pairs=pairs)
     page.add(
         f"<h2 id='{area.key}-sectores'>Sectores con más ofertas de {area.jobs}</h2>"

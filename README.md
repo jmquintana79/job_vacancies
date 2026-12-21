@@ -52,9 +52,14 @@ Se genera con `invoke collect.daily`, con todas las ofertas guardadas. Los boton
 área: datos e IA, ciberseguridad o las dos a la vez (ver
 [Áreas](#áreas-datos-e-ia-ciberseguridad-y-las-dos-a-la-vez)). Cada una tiene sus gráficas y sus tablas:
 
-- **Perfil**: ofertas por rol, modalidad y skills más pedidas.
+- **Perfil**: ofertas por rol y modalidad.
+- **Skills: con gestión y sin gestión**: qué se pide en las ofertas con algo de gestión (mencionan una
+  skill de «Gestión y estrategia» o son de nivel lead) y en el resto, con dos barras por fila. Hay una gráfica por
+  familias de skills, otra con las 12 skills técnicas más pedidas y otra con las de IA generativa. La
+  cuarta compara cuánto se piden las skills de gestión de senior en adelante y en el resto.
 - **Cruces principales**: rol vs skills, seniority vs skills, skills vs salario y modalidad vs
-  banda salarial.
+  banda salarial. Llevan solo las skills técnicas, con toda la IA generativa junta en una columna; la de
+  salario no lleva ni IA generativa ni gestión, que tienen muy pocos salarios.
 - **Más cruces**: salario por rol y por sector de la empresa. Salen todos los roles y sectores con
   ofertas, y sin salarios la fila queda vacía.
 
@@ -73,6 +78,8 @@ Se genera con `invoke collect.daily`, con todas las ofertas guardadas. Los boton
 - **Ofertas por nivel**: todas las ofertas del área menos las junior, una tabla plegable por nivel
   (principal, lead, senior, medio y desconocido), con enlace, empresa, sector,
   ubicación (Madrid o remoto de España), rol, skills y salario. Se ven las 10 más recientes de cada nivel y el resto con scroll.
+  En datos e IA, la primera tabla es **Industria y medioambiente**: las de empresas de Energía y utilities,
+  Industria y automoción, y Sostenibilidad y medioambiente, de cualquier nivel (también salen en el suyo).
 - **Filtros**: el ▾ de cada cabecera de esas tablas abre la lista de valores de la columna, con
   casillas y buscador. Los filtros de varias columnas se combinan, afectan solo a su tabla (no a
   las gráficas) y se pierden al recargar la página. Una oferta con varias skills aparece si tiene
@@ -142,7 +149,7 @@ ellos.
 | `cyber_data` | Sí o no: el puesto junta ciberseguridad y datos o IA | Título; el extracto solo cuenta si describe el trabajo, no si enumera los servicios de la empresa |
 | `seniority` | principal, lead, senior, medio, junior, sin dato | Título; si no lo dice, extracto (solo senior, medio y junior junto al nombre del puesto) |
 | `work_mode` | híbrido, remoto, presencial, sin dato | Título y extracto |
-| `skills` | Lista de skills de `reference/skills.csv`, por familia: lenguajes, ML / IA, ingeniería de datos, cloud, BI, MLOps, ciberseguridad, idiomas y dominio (el tema del trabajo, como ciberseguridad) | Título y extracto |
+| `skills` | Lista de skills de `reference/skills.csv`, por familia: lenguajes, ML / IA, IA generativa, ingeniería de datos, cloud, BI, MLOps, ciberseguridad, idiomas, dominio (el tema del trabajo, como ciberseguridad) y gestión y estrategia | Título y extracto |
 | `experience_years`, `experience_band` | Años mínimos pedidos; 0-2, 3-5, 6+ años | Título y extracto |
 | `salary_annual`, `salary_band` | Bruto anual en € (punto medio del rango; el mensual ×12); <30k, 30-40k, 40-50k, 50-60k, 60-80k, >80k | Campo de salario |
 
@@ -218,7 +225,7 @@ empresa y sectores, no ofertas.
    esas filas no se vuelven a tocar.
 
 Sectores: Recruiter / ETT, Seguridad (física), Ciberseguridad, Seguros, Banca y finanzas, Salud y
-farma, Energía y utilities, Telecomunicaciones, Consultoría y servicios IT, Tecnología y software,
+farma, Sostenibilidad y medioambiente (con clima, ciencias de la tierra y agricultura), Energía y utilities, Telecomunicaciones, Consultoría y servicios IT, Tecnología y software,
 Retail y consumo, Defensa y aeroespacial, Industria y automoción, Transporte y logística, Medios y
 entretenimiento, Sector público y educación, Inmobiliaria y construcción, Turismo y hostelería,
 Otros (Wikidata da una industria que no encaja) y sin clasificar. Las reglas están en
@@ -418,6 +425,7 @@ invoke dev.test --slow      # incluye las descargas reales
 
 | Versión | Fecha | Cambios |
 | --- | --- | --- |
+| 0.11.0 | 2026-12-21 | Skills de IA generativa y de gestión, con gráficas que comparan las ofertas con gestión y sin gestión; tabla «Industria y medioambiente»; sector «Sostenibilidad y medioambiente», y más puestos de IA (especialistas, coordinadores, consultores y arquitectos) |
 | 0.10.3 | 2026-12-21 | Etiqueta «Entrenar IA» y casilla para ocultar esas ofertas en las tablas (`reference/ai_training.csv`) |
 | 0.10.2 | 2026-12-21 | Sector para 442 empresas que no lo tenían y unión de 28 nombres repetidos |
 | 0.10.1 | 2026-12-21 | Tabla con las ofertas de ciberseguridad relacionadas con datos al final del dashboard de ofertas |

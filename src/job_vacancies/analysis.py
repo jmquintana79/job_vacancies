@@ -4,7 +4,7 @@ Every function takes the raw tables saved by ``job_vacancies.sources`` and retur
 table ready to plot, so the dashboards only draw and the logic is tested here.
 """
 
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from datetime import date
 
 import pandas as pd
@@ -284,6 +284,49 @@ def skills_by_group(
         table = table.reindex([g for g in groups if g in per_group.index], fill_value=0)
     share = table.div(per_group.reindex(table.index), axis=0) * 100
     return share, per_group.reindex(share.index), len(data)
+
+
+def with_management(ads: pd.DataFrame, management: Collection[str]) -> pd.Series:
+    """Ads of jobs with a share of management.
+
+    Args:
+        ads: Enriched ads.
+        management: Names of the skills of management.
+
+    Returns:
+        Mask of the ads that ask any of those skills or are of level lead (lead, head, manager...).
+    """
+    asked = ads["skills"].map(lambda names: any(name in management for name in names)).astype(bool)
+    return asked | (ads["seniority"] == "lead")
+
+
+def share_by_flag(
+    values: pd.Series, flag: pd.Series, top: int | None = None
+) -> tuple[pd.DataFrame, int, int]:
+    """Share of the ads that have each value, in two groups of ads.
+
+    Args:
+        values: List of values of each ad; an empty list also counts in the total.
+        flag: Mask of the ads of the first group, with the same index.
+        top: Keep only the values in most ads.
+
+    Returns:
+        - One row per value, the most frequent first: ``yes`` and ``no`` (% of the ads of each
+          group), and ``n_yes`` and ``n_no`` (number of ads).
+        - Number of ads of the first group and of the second one.
+    """
+    sizes = int(flag.sum()), int((~flag).sum())
+    # An ad counts once for each value, however many times it is in its list
+    exploded = values.map(lambda names: list(dict.fromkeys(names))).explode().dropna()
+    counts = exploded.value_counts()
+    # Ties by name, so that the chart does not change between builds
+    order = sorted(counts.index, key=lambda name: (-counts[name], str(name)))[:top]
+    inside = exploded[flag.reindex(exploded.index)].value_counts()
+    table = pd.DataFrame({"n_yes": inside.reindex(order, fill_value=0)}, index=order)
+    table["n_no"] = counts.reindex(order) - table["n_yes"]
+    table["yes"] = table["n_yes"] / max(sizes[0], 1) * 100
+    table["no"] = table["n_no"] / max(sizes[1], 1) * 100
+    return table, *sizes
 
 
 def salary_distribution(

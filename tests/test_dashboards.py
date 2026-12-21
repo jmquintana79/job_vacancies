@@ -223,3 +223,35 @@ def test_ai_training_ads_are_tagged_and_can_be_hidden(tmp_path: Path) -> None:
 def test_area_without_ads(tmp_path: Path) -> None:
     page = dashboards.build_jooble_dashboard(_jooble(), tmp_path / "j.html").read_text("utf-8")
     assert page.count("Todavía no hay ofertas de Madrid de esta área") == 2
+
+
+def test_industry_table_goes_first(tmp_path: Path) -> None:
+    from job_vacancies import companies
+
+    table = pd.DataFrame(
+        [["ACME", "acme", "ACME", companies.SUSTAINABILITY, "manual", "", "", ""],
+         ["Initech", "initech", "Initech", "Seguros", "manual", "", "", ""]],
+        columns=companies.COLUMNS,
+    )  # fmt: skip
+    path = dashboards.build_jooble_dashboard(_jooble(), tmp_path / "j.html", company_table=table)
+    page = path.read_text("utf-8")
+    listed = page[page.index("id='datos-ofertas'") :]
+    names = re.findall(r"<summary>([^<]+?) <span>", listed)
+    assert names[0] == "Industria y medioambiente"
+    assert page.count("<summary>Industria y medioambiente") == 1
+    first = listed[: listed.index("</details>")]
+    assert "ACME" in first and "Initech" not in first
+    # Without any of those companies there is no table
+    without = dashboards.build_jooble_dashboard(_jooble(), tmp_path / "w.html")
+    assert "<summary>Industria y medioambiente" not in without.read_text("utf-8")
+
+
+def test_skills_with_and_without_management(tmp_path: Path) -> None:
+    ads = pd.concat([_jooble()] * 3, ignore_index=True)
+    page = dashboards.build_jooble_dashboard(ads, tmp_path / "j.html").read_text("utf-8")
+    assert dashboards.SKILLS_BLOCK in page
+    # One of every three ads is of level lead
+    assert "Con gesti\\u00f3n (n=12)" in page and "Sin gesti\\u00f3n (n=24)" in page
+    # With very few of them, the ads are not split
+    few = dashboards.build_jooble_dashboard(_jooble(), tmp_path / "f.html").read_text("utf-8")
+    assert "Con gesti\\u00f3n (n=" not in few and "Todas: solo 4 con gesti" in few

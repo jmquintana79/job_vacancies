@@ -84,6 +84,28 @@ _CYBER_DEFENSE = (
     rf".*{_ANY_CYBER_DEFENSE}"
 )
 
+# Jobs about AI whose title does not say "engineer": specialists, coordinators, architects...
+_AI = r"(ia|ai|inteligencia artificial|artificial intelligence)"
+_DATA_AND_AI = (
+    rf"((data|datos) (&|and|y|e|\+) )?{_AI}( generativa)?( (&|and|y|e) (data|datos|automation))?"
+)
+# In these ones the AI is the product to sell, the tool or the pupil, not the work, or the job is
+# of cybersecurity
+_NOT_AI_JOB = (
+    r"\b(sales|ventas|pre-?sales|preventa|marketing|marketer|seo|growth|trainer|training|teacher"
+    r"|profesor|linguist|language|content|designer|recruiter|talent|legal|abogad[oa]|fp&a"
+    r"|(cyber|ciber)\w*|security|seguridad)\b"
+)
+_AI_JOB = (
+    rf"\b(especialista|expert[oa]s?|coordinador|responsable|lider|jef[ea]|director|arquitect[oa]"
+    r"|desarrollador|consultor|architect|(tech|technical) lead)(a|/a|/o)?( senior)?( expert[oa])?"
+    r"( \+| en| de)?( arquitectura de| soluciones( de)?| agentes( de)?)? "
+    rf"{_DATA_AND_AI}(?![\w-])"
+    rf"|(?<![\w-]){_DATA_AND_AI} (agents? |solutions? |lead |technical |model |deployment |business )?"
+    r"(expert|specialist|architect|consultant|scientist|engineer|developer|lead)\b"
+    rf"|\b(head|director) of ((data|analytics) (&|and) )?{_AI}\b"
+)
+
 # Checked in this order: the first match wins ("ML engineer" before "engineer")
 ROLES: tuple[Term, ...] = (
     Term(
@@ -102,8 +124,10 @@ ROLES: tuple[Term, ...] = (
         "ML/AI engineer",
         r"machine learning|\bml\b|\bmlops\b|\bai engineer|\bia engineer|ingenier[oa].{0,10}"
         r"\b(ia|inteligencia artificial)\b|\bllm|genai|generative ai|agentic|\bai (developer|"
-        r"specialist|architect|platform|engineer)|\b(ai|ia) & data",
-        "machine learning / ML engineer, MLOps, AI engineer, ingeniero/a de IA, LLM",
+        r"specialist|architect|platform|engineer)|\b(ai|ia) & data"
+        rf"|^(?!.*{_NOT_AI_JOB}).*({_AI_JOB})",
+        "machine learning / ML engineer, MLOps, AI engineer, ingeniero/a de IA, LLM, especialista, "
+        "coordinador/a, consultor/a o arquitecto/a de IA, Data & AI expert",
     ),
     Term(
         "data engineer",
@@ -477,7 +501,8 @@ def enrich(ads: pd.DataFrame) -> pd.DataFrame:
     # Some companies write "TECH_Security Manager", which would hide the first word
     titles = out["title"].fillna("").astype(str).map(lambda t: normalize_text(t.replace("_", " ")))
     snippets = out["snippet"].fillna("").astype(str).map(normalize_text)
-    texts = titles + " " + snippets
+    # The bar keeps the end of the title and the start of the snippet from making a phrase
+    texts = titles + " | " + snippets
     out["role"] = [classify_role(t, s) for t, s in zip(titles, snippets, strict=True)]
     out["cyber_data"] = pd.Series(
         [

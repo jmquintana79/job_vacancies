@@ -46,13 +46,53 @@ def test_work_mode(text: str, mode: str) -> None:
     assert e.first_match(e.WORK_MODES, e.normalize_text(text)) == mode
 
 
+@pytest.mark.parametrize(
+    ("title", "is_ai"),
+    [
+        ("Especialista en IA y Datos para la Transición", True),
+        ("COORDINADOR/A EXPERTO IA", True),
+        ("Arquitecto/a IA", True),
+        ("Lead Data & IA Architect", True),
+        ("AI Solution Architect", True),
+        ("Head of Data & AI", True),
+        ("Data & AI Consultant (Databricks)", True),
+        # The AI is what is sold, the tool, the pupil or the client of a cybersecurity job
+        ("Data & AI Sales Specialist", False),
+        ("Senior Marketer, AI Expert", False),
+        ("AI Training Specialist", False),
+        ("Cybersecurity Consultant - IA Specialist", False),
+        ("Developer (AI-Native)", False),
+        ("Arquitecto/a de Datos", False),
+        ("Especialista en Gobernanza de Datos", False),
+    ],
+)
+def test_jobs_about_ai(title: str, is_ai: bool) -> None:
+    role = e.classify_role(e.normalize_text(title), "")
+    assert (role == "ML/AI engineer") is is_ai
+
+
+def test_the_title_and_the_snippet_do_not_make_a_phrase() -> None:
+    ads = pd.DataFrame({"title": ["Data Team"], "snippet": ["Lead the change"], "salary": [None]})
+    assert e.enrich(ads)["skills"].iloc[0] == []
+
+
 def test_skills_are_unified() -> None:
     text = e.normalize_text(
         "Experiencia con IA generativa (LLMs, RAG), PySpark, Azure, PowerBI, inglés, R y SQL"
     )
     dictionary = skill_dictionary.load()
     skills = skill_dictionary.find(text, dictionary)
-    for skill in ("IA generativa / LLM", "spark", "azure", "power bi", "inglés", "r", "sql"):
+    for skill in (
+        "IA generativa",
+        "LLM",
+        "RAG / búsqueda semántica",
+        "spark",
+        "azure",
+        "power bi",
+        "inglés",
+        "r",
+        "sql",
+    ):
         assert skill in skills
     # AI and IA are the same generic skill; "R&D" is not the R language
     assert skill_dictionary.find("ai team", dictionary) == ["IA"]

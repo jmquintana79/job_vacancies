@@ -7,10 +7,25 @@ sql,postgres* | *mysql | t-sql | pl/sql | oracle,Lenguajes
 deep learning,aprendizaje profundo | pytorch | tensorflow | keras | redes neuronales | neural network*,ML / IA
 estadística,estadístic* | statistic* | biostatistic*,ML / IA
 IA,ai | inteligencia artificial | artificial intelligence,ML / IA
-IA generativa / LLM,IA generativa | genai | generative ai | llm* | gpt* | langchain | rag | openai | prompt*,ML / IA
 machine learning,ml | aprendizaje automático,ML / IA
 NLP,pln | natural language | lenguaje natural,ML / IA
 visión por computador,computer vision | visión por* | visión artificial | visión computacional,ML / IA
+agentes de IA,agentic* | ai agent* | ia agent* | agentes ia | agentes de ia | agentes de inteligencia artificial | agentes inteligentes | agentes autónomos | intelligent agent* | autonomous agent* | autonomous ai agent* | multi-agent* | multiagent* | agent orchestration | agentes y rag | llm agent* | agentes llm | rag & agents,IA generativa
+Amazon Bedrock,bedrock,IA generativa
+chatbots,chatbot* | conversational ai | ia conversacional | asistentes virtuales,IA generativa
+Claude / Anthropic,claude | anthropic,IA generativa
+Copilot,copilots,IA generativa
+embeddings / bases vectoriales,embedding* | vector database* | vector store* | vector db | bases de datos vectoriales | bases vectoriales | pgvector | pinecone | qdrant | weaviate,IA generativa
+evaluación de modelos de IA,evaluación de modelos | evaluaciones de modelos | evaluar modelos | model evaluation | llm evaluation | ai evaluation | agent evaluation | evaluation framework* | evals | guardrails,IA generativa
+fine-tuning,fine tun* | finetun* | rlhf | peft,IA generativa
+Gemini / Vertex AI,gemini | vertex ai,IA generativa
+IA generativa,genai | gen ai | generative ai | ai generativa | inteligencia artificial generativa | generative artificial intelligence,IA generativa
+LangChain / LangGraph,langchain | langgraph | llamaindex | crewai | autogen | semantic kernel,IA generativa
+LLM,llm* | large language model* | modelos de lenguaje,IA generativa
+MCP,model context protocol,IA generativa
+OpenAI / GPT,openai | gpt* | chatgpt,IA generativa
+prompt engineering,prompt*,IA generativa
+RAG / búsqueda semántica,rag | retrieval augmented | semantic search | búsqueda semántica,IA generativa
 airflow,,Ingeniería de datos
 databricks,,Ingeniería de datos
 dbt,,Ingeniería de datos
@@ -45,3 +60,9 @@ threat intelligence,threat intel | inteligencia de amenazas | threat hunting | m
 zero trust,,Ciberseguridad
 inglés,english,Idiomas
 Ciberseguridad,cyber | cybersecurity | cyber risk | ciberriesgo | ciberdefensa,Dominio
+liderazgo de equipos,team lead* | team management | people management | lead a team | lead the team | leading a team | manage a team | managing a team | leadership | liderazgo | liderar equipo* | liderar un equipo | liderar el equipo | liderar al equipo | coordinar equipo* | coordinar un equipo | coordinación de equipo* | gestión de equipo* | gestionar equipo* | dirección de equipo* | gestión de personas,Gestión y estrategia
+mentoring,mentor* | coaching,Gestión y estrategia
+roadmap,roadmaps | hoja de ruta,Gestión y estrategia
+stakeholders,stakeholder* | partes interesadas | c-level | senior management | alta dirección,Gestión y estrategia
+trabajo transversal,cross functional* | crossfunctional* | equipos transversales | business teams | equipos de negocio,Gestión y estrategia
+valor de negocio,business value | business case* | business impact | business needs | business requirements | valor de negocio | valor para el negocio | valor al negocio | impacto en negocio | impacto en el negocio | caso de negocio | necesidades de negocio | necesidades del negocio,Gestión y estrategia

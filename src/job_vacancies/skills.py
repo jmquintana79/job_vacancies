@@ -23,10 +23,15 @@ SKILLS_FILE = REFERENCE_DIR / "skills.csv"
 COLUMNS = ["skill", "synonyms", "family"]
 SEP = " | "
 
-# "Dominio" is what the job is about (cybersecurity, pricing), the rest are tools and techniques
+GEN_AI = "IA generativa"
+MANAGEMENT = "Gestión y estrategia"
+
+# "Dominio" is what the job is about (cybersecurity, pricing) and MANAGEMENT, what is asked to who
+# leads or deals with the business; the rest are tools and techniques
 FAMILIES = (
     "Lenguajes",
     "ML / IA",
+    GEN_AI,
     "Ingeniería de datos",
     "Cloud",
     "BI",
@@ -34,6 +39,7 @@ FAMILIES = (
     "Ciberseguridad",
     "Idiomas",
     "Dominio",
+    MANAGEMENT,
 )
 
 
@@ -104,6 +110,20 @@ def save(skills: Iterable[Skill], path: Path | None = None) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(rows, columns=COLUMNS).to_csv(path, index=False)
     return path
+
+
+def by_family(families: Iterable[str], path: Path | None = None) -> frozenset[str]:
+    """Names of the skills of some families.
+
+    Args:
+        families: Names of the families.
+        path: Skills CSV (default: ``reference/skills.csv``).
+
+    Returns:
+        The skill names.
+    """
+    wanted = set(families)
+    return frozenset(skill.name for skill in load(path) if skill.family in wanted)
 
 
 def find(text: str, skills: Iterable[Skill]) -> list[str]:
